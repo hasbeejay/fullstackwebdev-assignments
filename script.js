@@ -49,6 +49,24 @@ const ASSIGNMENTS = [
     status: 'In Progress',
     colors: ['#5ac8fa', '#0a84ff'],
   },
+  {
+    id: 2,
+    title: 'FixFlow Maintenance Dispatch API',
+    description: 'Full Stack Web Development Assignment 2. Build a NestJS REST API for campus maintenance requests where requesters raise issues, dispatchers assign eligible technicians, and technicians resolve them. Role permissions, ownership and status transitions are enforced on the server.',
+    repo: 'https://github.com/hasbeejay',
+    objectives: [
+      'Build a modular NestJS + TypeScript REST API',
+      'Secure routes with JWT authentication, role guards and ownership checks',
+      'Enforce a strict request status machine with an audit history',
+      'Validate all input with DTOs and cover the workflow with tests and Postman'
+    ],
+    outcome: 'A tested backend API covering the complete maintenance request lifecycle. Update this outcome to match the final submission.',
+    tech: ['NestJS', 'TypeScript', 'JWT', 'Jest', 'Postman'],
+    liveUrl: '',
+    date: '',
+    status: 'In Progress',
+    colors: ['#30d158', '#0a7a3d'],
+  },
 ];
 
 /* ==========================================================
