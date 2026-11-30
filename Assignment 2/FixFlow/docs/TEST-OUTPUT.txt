@@ -1,0 +1,56 @@
+PASS test/app.e2e-spec.ts (9.347 s)
+  FixFlow API (e2e)
+    accounts, authentication and authorization
+      ✓ registers a requester, normalizes email and hides the password hash (101 ms)
+      ✓ rejects a duplicate email case-insensitively (183 ms)
+      ✓ rejects public role escalation / unknown registration fields (4 ms)
+      ✓ rejects weak passwords and invalid emails (7 ms)
+      ✓ rejects an incorrect password and accepts the correct one (181 ms)
+      ✓ rejects missing, invalid and expired tokens with 401 (10 ms)
+      ✓ enforces roles and never lets a role bypass ownership (17 ms)
+    validation
+      ✓ rejects a short description (3 ms)
+      ✓ rejects unknown body fields including status and owner IDs (13 ms)
+      ✓ rejects malformed route IDs before the controller runs and returns 404 for missing records (7 ms)
+      ✓ rejects invalid enum filters and pagination values (22 ms)
+      ✓ rejects empty update bodies, prohibited fields and non-numeric technician IDs (18 ms)
+    workflow OPEN -> ASSIGNED -> IN_PROGRESS -> RESOLVED -> CLOSED
+      ✓ creates a request with server-controlled fields and a creation history entry (4 ms)
+      ✓ assigns an eligible technician and rejects an unassigned technician (6 ms)
+      ✓ starts and resolves only with a valid resolution note (13 ms)
+      ✓ lets only the owner close, then records one feedback and rejects duplicates (12 ms)
+      ✓ rolls up dashboard counts and technician ratings from stored data (12 ms)
+      ✓ rejects edits and cancellation after assignment (9 ms)
+    reopen, limit on reopen and feedback attribution
+      ✓ reopens RESOLVED work, clears the assignment and keeps history (206 ms)
+      ✓ rejects a reopen that would exceed the five active-request limit (207 ms)
+      ✓ attributes feedback to the technician of the final repair after reassignment (228 ms)
+      ✓ rejects early feedback for an unfinished request (217 ms)
+    capacity limits and indivisible check-and-update
+      ✓ rejects a sixth active request for one requester (196 ms)
+      ✓ holds the five-active-request limit under competing creations (196 ms)
+      ✓ rejects an unsupported technician category without changing history (193 ms)
+      ✓ rejects a fourth active job for one technician (204 ms)
+      ✓ holds the three-job limit under competing assignments (201 ms)
+    search, filters, pagination and category deactivation
+      ✓ combines filters, searches case-insensitively and paginates scoped data (198 ms)
+      ✓ creates, updates and deactivates a category without deleting history (201 ms)
+      ✓ rejects category edits with an empty body and unknown fields (4 ms)
+    request ID, response wrapping and failure behaviour
+      ✓ returns matching X-Request-Id headers and wraps successful JSON (3 ms)
+      ✓ uses standard error responses (not wrapped) for 400 and 401 (4 ms)
+      ✓ leaves request, assignment and history unchanged after a failed action (202 ms)
+
+PASS test/seed-reset.spec.ts
+  seed reproducibility and storage reset
+    ✓ builds identical stable IDs in a fresh store and does not share state (208 ms)
+
+PASS test/storage-replacement.spec.ts
+  FIXFLOW_STORE token replacement
+    ✓ injects the replacement implementation without changing UsersService (206 ms)
+    ✓ is not the default InMemoryStorage binding used by the application (2 ms)
+
+Test Suites: 3 passed, 3 total
+Tests:       36 passed, 36 total
+Snapshots:   0 total
+Time:        10.802 s, estimated 22 s
