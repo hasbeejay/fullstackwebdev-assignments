@@ -15,8 +15,33 @@
   let typingTimer = null;
 
   const state = () => Store.get();
-  const routeName = () => location.hash.replace(/^#\/?/, '').split('/')[0] || 'home';
-  const routeParam = () => decodeURIComponent(location.hash.replace(/^#\/?/, '').split('/').slice(1).join('/') || '');
+  const routeName = () => document.body.dataset.page || location.hash.replace(/^#\/?/, '').split('/')[0] || 'home';
+  const routeParam = () => {
+    const queryParam = new URLSearchParams(location.search).get('id');
+    if (queryParam) return queryParam;
+    return decodeURIComponent(location.hash.replace(/^#\/?/, '').split('/').slice(1).join('/') || '');
+  };
+
+  function pageUrl(hash) {
+    const route = String(hash || '').replace(/^#\/?/, '');
+    const parts = route.split('/');
+    const name = parts.shift();
+    const param = parts.join('/');
+    const pages = {
+      home: 'home.html',
+      friends: 'friends.html',
+      invitations: 'invitations.html',
+      discover: 'discover.html',
+      messages: 'messages.html',
+      settings: 'settings.html',
+      profile: 'profile.html',
+      login: 'login.html',
+    };
+    const base = pages[name] || 'home.html';
+    return param && (name === 'profile' || name === 'messages')
+      ? base + '?id=' + encodeURIComponent(param)
+      : base;
+  }
 
   /* ===================== Shared HTML builders ===================== */
   function pageHead(title, subtitle, crumbs) {
@@ -466,14 +491,18 @@
 
   /* ===================== Shell and routing ===================== */
   function showLogin() {
-    document.getElementById('app-shell').hidden = true;
-    document.getElementById('login-view').hidden = false;
+    const shell = document.getElementById('app-shell');
+    if (shell) shell.hidden = true;
+    const login = document.getElementById('login-view');
+    if (login) login.hidden = false;
     document.title = 'Log in · ConnecFriend';
   }
 
   function showApp() {
-    document.getElementById('login-view').hidden = true;
-    document.getElementById('app-shell').hidden = false;
+    const login = document.getElementById('login-view');
+    if (login) login.hidden = true;
+    const shell = document.getElementById('app-shell');
+    if (shell) shell.hidden = false;
   }
 
   function setLiveElement(element) {
@@ -503,10 +532,14 @@
       if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     });
     const self = Friends.getUser(st, me.id);
-    document.getElementById('topbar-avatar').innerHTML = UI.avatar(self, 'sm');
-    document.getElementById('topbar-name').textContent = self.fullName;
-    document.getElementById('menu-profile').href = '#/profile/' + self.id;
-    document.getElementById('sidebar-profile').href = '#/profile/' + self.id;
+    const topbarAvatar = document.getElementById('topbar-avatar');
+    const topbarName = document.getElementById('topbar-name');
+    const menuProfile = document.getElementById('menu-profile');
+    const sidebarProfile = document.getElementById('sidebar-profile');
+    if (topbarAvatar) topbarAvatar.innerHTML = UI.avatar(self, 'sm');
+    if (topbarName) topbarName.textContent = self.fullName;
+    if (menuProfile) menuProfile.href = 'profile.html?id=' + encodeURIComponent(self.id);
+    if (sidebarProfile) sidebarProfile.href = 'profile.html?id=' + encodeURIComponent(self.id);
     const counts = { invites: Friends.incomingRequests(st, me.id).length, messages: Messaging.unreadTotal(st, me.id) };
     document.querySelectorAll('[data-badge]').forEach((badge) => {
       const count = counts[badge.dataset.badge] || 0;
@@ -523,7 +556,7 @@
     const name = routeName();
     const view = ROUTES[name];
     if (!view) {
-      location.replace('#/home');
+      location.replace('home.html');
       return;
     }
     partnerTyping = false;
@@ -560,9 +593,7 @@
       Auth.logout();
       Live.disconnect();
       me = null;
-      location.hash = '#/login';
-      showLogin();
-      UI.toast('You have been logged out.', 'info');
+      location.href = 'login.html';
     },
 
     'demo-fill'(el) {
@@ -715,6 +746,12 @@
 
   /* ===================== Event Wiring ===================== */
   document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href^="#/"]');
+    if (link) {
+      event.preventDefault();
+      location.href = pageUrl(link.getAttribute('href'));
+      return;
+    }
     const element = event.target.closest('[data-action]');
     if (!element || !actions[element.dataset.action]) return;
     event.preventDefault();
@@ -830,8 +867,7 @@
       form.reset();
       me = Auth.currentUser();
       Live.connect();
-      location.hash = '#/home';
-      renderRoute();
+      location.href = 'home.html';
       UI.toast('Welcome back, ' + me.fullName.split(' ')[0] + '!', 'success');
     }, 350);
   }
@@ -885,15 +921,18 @@
     renderLiveStatus();
   }
 
-  document.getElementById('toggle-password').addEventListener('click', (event) => {
-    const input = document.getElementById('login-password');
-    const show = input.type === 'password';
-    input.type = show ? 'text' : 'password';
-    const button = event.currentTarget;
-    button.setAttribute('aria-pressed', String(show));
-    button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-    button.querySelector('i').className = 'bi ' + (show ? 'bi-eye-slash' : 'bi-eye');
-  });
+  const togglePassword = document.getElementById('toggle-password');
+  if (togglePassword) {
+    togglePassword.addEventListener('click', (event) => {
+      const input = document.getElementById('login-password');
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      const button = event.currentTarget;
+      button.setAttribute('aria-pressed', String(show));
+      button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      button.querySelector('i').className = 'bi ' + (show ? 'bi-eye-slash' : 'bi-eye');
+    });
+  }
 
   window.addEventListener('hashchange', renderRoute);
 
@@ -916,7 +955,7 @@
     if (from && !(routeName() === 'messages' && activeChatId === from)) {
       const sender = Friends.getUser(state(), from);
       UI.toast('New live message from ' + (sender ? sender.fullName : 'a member') + '.', 'live', {
-        actionUrl: '#/messages/' + encodeURIComponent(from),
+        actionUrl: 'messages.html?id=' + encodeURIComponent(from),
         actionLabel: 'Reply',
       });
     }
@@ -977,14 +1016,22 @@
     if (Store.wasRecovered()) {
       window.setTimeout(() => UI.toast('Demo environment was restored.', 'info'), 300);
     }
-    document.getElementById('demo-accounts').innerHTML = st.users.map((u) =>
+    const demoAccounts = document.getElementById('demo-accounts');
+    if (demoAccounts) demoAccounts.innerHTML = st.users.map((u) =>
       '<button type="button" class="cf-chip-btn" data-action="demo-fill" data-username="' + esc(u.username) + '">' +
       UI.avatar(u, 'sm') + '<span>' + esc(u.username) + '</span></button>').join('');
 
-    if (!location.hash || location.hash === '#/login') {
-      location.hash = Auth.currentUser() ? '#/home' : '#/login';
+    const page = document.body.dataset.page;
+    const currentUser = Auth.currentUser();
+    if (!currentUser && page !== 'login') {
+      location.replace('login.html');
+      return;
     }
-    if (Auth.currentUser()) Live.connect();
+    if (currentUser && page === 'login') {
+      location.replace('home.html');
+      return;
+    }
+    if (currentUser) Live.connect();
     renderRoute();
   }
 

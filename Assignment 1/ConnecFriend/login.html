@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · ConnecFriend</title>
+  <script>
+    try {
+      var saved = localStorage.getItem('connecfriend.theme');
+      document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="login">
+  <div class="cf-bg-decor" aria-hidden="true"><div class="cf-orb cf-orb-1"></div><div class="cf-orb cf-orb-2"></div><div class="cf-orb cf-orb-3"></div></div>
+  <div id="login-view" class="cf-login">
+    <div class="cf-login-brand">
+      <div class="d-inline-flex align-items-center gap-3">
+        <div class="cf-logo cf-logo-lg" aria-hidden="true"><i class="bi bi-link-45deg"></i></div>
+        <span class="badge rounded-pill px-3 py-2" style="background: rgba(99,102,241,0.18); border: 1px solid rgba(129,140,248,0.3); color:#c7d2fe;"><i class="bi bi-sparkles me-1 text-warning"></i> Next-Gen Social</span>
+      </div>
+      <h1 class="cf-wordmark">ConnecFriend</h1>
+      <p class="cf-login-tagline">Stay close to your favorite people with an aesthetic, private, and always-live space.</p>
+      <ul class="cf-login-points list-unstyled">
+        <li><i class="bi bi-broadcast" aria-hidden="true"></i><div><strong>Always-Live Chat</strong> — Instant real-time messaging</div></li>
+        <li><i class="bi bi-shield-check" aria-hidden="true"></i><div><strong>Audience Circles</strong> — Share posts with all or selected friends</div></li>
+        <li><i class="bi bi-stars" aria-hidden="true"></i><div><strong>Friend Ratings</strong> — Rate friends and manage invitations</div></li>
+      </ul>
+    </div>
+    <div class="cf-login-panel position-relative">
+      <div class="position-absolute top-0 end-0 p-3">
+        <button class="btn cf-theme-btn" data-action="toggle-theme" type="button" aria-label="Toggle theme"><i class="bi bi-sun-fill cf-sun-icon"></i><i class="bi bi-moon-stars-fill cf-moon-icon"></i></button>
+      </div>
+      <form id="login-form" class="cf-card cf-glass-card cf-login-card" novalidate>
+        <div class="d-flex align-items-center justify-content-between mb-2"><h2 class="h4 mb-0">Welcome back</h2><span class="cf-live-pill is-live" style="font-size:0.75rem;"><i class="bi bi-lightning-charge-fill text-warning me-1"></i> Live Ready</span></div>
+        <p class="text-muted small mb-4">Select a demo member below or enter credentials.</p>
+        <div id="login-alert" class="alert alert-danger d-none" role="alert"></div>
+        <div class="mb-3"><label for="login-username" class="form-label text-light small fw-semibold">Username</label><input id="login-username" name="username" class="form-control form-control-lg" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. haseeb" required><div class="invalid-feedback">Please enter your username.</div></div>
+        <div class="mb-4"><label for="login-password" class="form-label text-light small fw-semibold">Password</label><div class="input-group input-group-lg has-validation"><input id="login-password" name="password" class="form-control" type="password" autocomplete="current-password" placeholder="••••••••" required><button class="btn btn-outline-secondary" type="button" id="toggle-password" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button><div class="invalid-feedback">Please enter your password.</div></div></div>
+        <button id="login-submit" class="btn btn-primary btn-lg w-100" type="submit"><span class="spinner-border spinner-border-sm me-2 d-none" aria-hidden="true"></span><span class="label">Sign in</span><i class="bi bi-arrow-right ms-1"></i></button>
+        <details class="cf-demo-helper mt-4" open><summary class="text-light-emphasis small fw-semibold">⚡ Quick Demo Accounts <span class="text-muted">(demo123)</span></summary><div class="cf-demo-chips" id="demo-accounts"></div><p class="small text-muted mb-0 mt-3">Click any chip above to instant-fill credentials.</p></details>
+      </form>
+    </div>
+  </div>
+  <div id="toast-container" class="toast-container position-fixed top-0 end-0 p-3" aria-live="polite"></div>
+  <script src="assets/vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/data.js"></script><script src="js/storage.js"></script><script src="js/auth.js"></script><script src="js/friends.js"></script><script src="js/feed.js"></script><script src="js/messaging.js"></script><script src="js/ui.js"></script><script src="js/app.js"></script>
+</body>
+</html>
