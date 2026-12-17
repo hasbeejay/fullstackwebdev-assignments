@@ -24,7 +24,7 @@ let AuthService = class AuthService {
         return this.usersService.createRequester(dto);
     }
     async login(dto) {
-        const user = this.usersService.findRecordByEmail(dto.email);
+        const user = await this.usersService.findRecordByEmail(dto.email);
         if (!user) {
             throw new common_1.UnauthorizedException('Invalid email or password');
         }
@@ -34,8 +34,8 @@ let AuthService = class AuthService {
         }
         return this.tokens.issue(user);
     }
-    me(userId) {
-        return (0, entities_1.toPublicUser)(this.usersService.getRecordById(userId));
+    async me(userId) {
+        return (0, entities_1.toPublicUser)(await this.usersService.getRecordById(userId));
     }
 };
 exports.AuthService = AuthService;

@@ -8,22 +8,26 @@ const seed_data_1 = require("./seed/seed-data");
 const storage_tokens_1 = require("./storage/storage.tokens");
 async function main() {
     process.env.SEED_ON_START = 'false';
+    const reset = process.argv.includes('--reset');
     const app = await core_1.NestFactory.createApplicationContext(app_module_1.AppModule, {
         logger: ['log', 'error', 'warn'],
     });
     const store = app.get(storage_tokens_1.FIXFLOW_STORE);
-    if (store.listUsers().length === 0) {
-        (0, seed_data_1.seedStore)(store);
+    if (reset) {
+        await store.reset();
     }
+    if ((await store.listUsers()).length === 0) {
+        await (0, seed_data_1.seedStore)(store);
+    }
+    const requests = await store.listRequests();
+    const historyCounts = await Promise.all(requests.map((request) => store.listHistoryByRequestId(request.id)));
     const counts = {
-        users: store.listUsers().length,
-        technicians: store.listTechnicians().length,
-        categories: store.listCategories().length,
-        requests: store.listRequests().length,
-        history: store
-            .listRequests()
-            .reduce((sum, request) => sum + store.listHistoryByRequestId(request.id).length, 0),
-        feedback: store.listFeedback().length,
+        users: (await store.listUsers()).length,
+        technicians: (await store.listTechnicians()).length,
+        categories: (await store.listCategories()).length,
+        requests: requests.length,
+        history: historyCounts.reduce((sum, rows) => sum + rows.length, 0),
+        feedback: (await store.listFeedback()).length,
     };
     common_1.Logger.log('Seed completed', 'Seed');
     common_1.Logger.log(JSON.stringify(counts, null, 2), 'Seed');

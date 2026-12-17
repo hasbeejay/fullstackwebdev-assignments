@@ -12,7 +12,7 @@ import { UsersService } from '../users/users.service';
 class FakeStorage extends InMemoryStorage {
   writes = 0;
 
-  override createUser(input: CreateUserInput) {
+  override async createUser(input: CreateUserInput) {
     this.writes += 1;
     return super.createUser(input);
   }

@@ -4,5 +4,5 @@ export declare class SeedService implements OnApplicationBootstrap {
     private readonly store;
     private readonly logger;
     constructor(store: FixFlowStore);
-    onApplicationBootstrap(): void;
+    onApplicationBootstrap(): Promise<void>;
 }

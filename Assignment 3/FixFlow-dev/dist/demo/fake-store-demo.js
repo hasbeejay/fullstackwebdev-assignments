@@ -10,7 +10,7 @@ class FakeStorage extends in_memory_storage_1.InMemoryStorage {
         super(...arguments);
         this.writes = 0;
     }
-    createUser(input) {
+    async createUser(input) {
         this.writes += 1;
         return super.createUser(input);
     }

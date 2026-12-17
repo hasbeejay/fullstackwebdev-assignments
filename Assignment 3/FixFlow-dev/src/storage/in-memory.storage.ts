@@ -25,9 +25,9 @@ function clone<T>(value: T): T {
 
 /**
  * Single-process in-memory implementation of the storage contract.
- * All operations are synchronous. Services perform "read-check-write"
- * inside one synchronous function, so two HTTP requests cannot interleave
- * inside a critical section (see README - concurrency strategy).
+ * Kept for unit tests, the FIXFLOW_STORE replacement demo and as a
+ * dependency-free reference implementation. The running application uses
+ * PostgresStorage by default.
  */
 @Injectable()
 export class InMemoryStorage implements FixFlowStore {
@@ -43,7 +43,31 @@ export class InMemoryStorage implements FixFlowStore {
   private nextHistoryId = 1;
   private nextFeedbackId = 1;
 
-  createUser(input: CreateUserInput): UserRecord {
+  private txQueue: Promise<unknown> = Promise.resolve();
+
+  withTransaction<T>(work: (store: FixFlowStore) => Promise<T>): Promise<T> {
+    const run = this.txQueue.then(() => work(this));
+    this.txQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  async reset(): Promise<void> {
+    this.users.clear();
+    this.categories.clear();
+    this.requests.clear();
+    this.history.clear();
+    this.feedback.clear();
+    this.nextUserId = 1;
+    this.nextCategoryId = 1;
+    this.nextRequestId = 1;
+    this.nextHistoryId = 1;
+    this.nextFeedbackId = 1;
+  }
+
+  async createUser(input: CreateUserInput): Promise<UserRecord> {
     const user: UserRecord = {
       id: this.nextUserId++,
       fullName: input.fullName,
@@ -57,28 +81,28 @@ export class InMemoryStorage implements FixFlowStore {
     return clone(user);
   }
 
-  findUserById(id: number): UserRecord | undefined {
+  async findUserById(id: number): Promise<UserRecord | undefined> {
     return clone(this.users.get(id));
   }
 
-  findUserByEmail(normalizedEmail: string): UserRecord | undefined {
+  async findUserByEmail(normalizedEmail: string): Promise<UserRecord | undefined> {
     for (const user of this.users.values()) {
       if (user.email === normalizedEmail) return clone(user);
     }
     return undefined;
   }
 
-  listUsers(): UserRecord[] {
+  async listUsers(): Promise<UserRecord[]> {
     return clone([...this.users.values()]);
   }
 
-  listTechnicians(): UserRecord[] {
+  async listTechnicians(): Promise<UserRecord[]> {
     return clone(
       [...this.users.values()].filter((u) => u.role === Role.TECHNICIAN),
     );
   }
 
-  createCategory(input: CreateCategoryInput): CategoryRecord {
+  async createCategory(input: CreateCategoryInput): Promise<CategoryRecord> {
     const now = new Date().toISOString();
     const category: CategoryRecord = {
       id: this.nextCategoryId++,
@@ -92,11 +116,11 @@ export class InMemoryStorage implements FixFlowStore {
     return clone(category);
   }
 
-  findCategoryById(id: number): CategoryRecord | undefined {
+  async findCategoryById(id: number): Promise<CategoryRecord | undefined> {
     return clone(this.categories.get(id));
   }
 
-  findCategoryByName(name: string): CategoryRecord | undefined {
+  async findCategoryByName(name: string): Promise<CategoryRecord | undefined> {
     const target = name.toLowerCase();
     for (const category of this.categories.values()) {
       if (category.name.toLowerCase() === target) return clone(category);
@@ -104,15 +128,15 @@ export class InMemoryStorage implements FixFlowStore {
     return undefined;
   }
 
-  listCategories(activeOnly = false): CategoryRecord[] {
+  async listCategories(activeOnly = false): Promise<CategoryRecord[]> {
     const all = [...this.categories.values()];
     return clone(activeOnly ? all.filter((c) => c.active) : all);
   }
 
-  updateCategory(
+  async updateCategory(
     id: number,
     patch: Partial<Pick<CategoryRecord, 'name' | 'description' | 'active'>>,
-  ): CategoryRecord {
+  ): Promise<CategoryRecord> {
     const current = this.categories.get(id);
     if (!current) throw new Error(`Category ${id} not found`);
     const updated: CategoryRecord = {
@@ -124,7 +148,7 @@ export class InMemoryStorage implements FixFlowStore {
     return clone(updated);
   }
 
-  createRequest(input: CreateRequestInput): RequestRecord {
+  async createRequest(input: CreateRequestInput): Promise<RequestRecord> {
     const now = new Date().toISOString();
     const request: RequestRecord = {
       id: this.nextRequestId++,
@@ -145,11 +169,11 @@ export class InMemoryStorage implements FixFlowStore {
     return clone(request);
   }
 
-  findRequestById(id: number): RequestRecord | undefined {
+  async findRequestById(id: number): Promise<RequestRecord | undefined> {
     return clone(this.requests.get(id));
   }
 
-  listRequests(filter: ListRequestsFilter = {}): RequestRecord[] {
+  async listRequests(filter: ListRequestsFilter = {}): Promise<RequestRecord[]> {
     const search = filter.search?.toLowerCase();
     return clone(
       [...this.requests.values()].filter((request) => {
@@ -169,7 +193,7 @@ export class InMemoryStorage implements FixFlowStore {
     );
   }
 
-  updateRequest(
+  async updateRequest(
     id: number,
     patch: Partial<
       Pick<
@@ -186,7 +210,7 @@ export class InMemoryStorage implements FixFlowStore {
         | 'updatedAt'
       >
     >,
-  ): RequestRecord {
+  ): Promise<RequestRecord> {
     const current = this.requests.get(id);
     if (!current) throw new Error(`Request ${id} not found`);
     const updated: RequestRecord = { ...current, ...patch };
@@ -194,7 +218,7 @@ export class InMemoryStorage implements FixFlowStore {
     return clone(updated);
   }
 
-  countActiveRequestsByRequester(requesterId: number): number {
+  async countActiveRequestsByRequester(requesterId: number): Promise<number> {
     return [...this.requests.values()].filter(
       (request) =>
         request.requesterId === requesterId &&
@@ -202,7 +226,7 @@ export class InMemoryStorage implements FixFlowStore {
     ).length;
   }
 
-  countActiveAssignmentsByTechnician(technicianId: number): number {
+  async countActiveAssignmentsByTechnician(technicianId: number): Promise<number> {
     return [...this.requests.values()].filter(
       (request) =>
         request.assignedTechnicianId === technicianId &&
@@ -211,7 +235,7 @@ export class InMemoryStorage implements FixFlowStore {
     ).length;
   }
 
-  addHistory(input: CreateHistoryInput): StatusHistoryRecord {
+  async addHistory(input: CreateHistoryInput): Promise<StatusHistoryRecord> {
     const entry: StatusHistoryRecord = {
       id: this.nextHistoryId++,
       requestId: input.requestId,
@@ -225,7 +249,7 @@ export class InMemoryStorage implements FixFlowStore {
     return clone(entry);
   }
 
-  listHistoryByRequestId(requestId: number): StatusHistoryRecord[] {
+  async listHistoryByRequestId(requestId: number): Promise<StatusHistoryRecord[]> {
     return clone(
       [...this.history.values()]
         .filter((entry) => entry.requestId === requestId)
@@ -233,7 +257,7 @@ export class InMemoryStorage implements FixFlowStore {
     );
   }
 
-  createFeedback(input: CreateFeedbackInput): FeedbackRecord {
+  async createFeedback(input: CreateFeedbackInput): Promise<FeedbackRecord> {
     const entry: FeedbackRecord = {
       id: this.nextFeedbackId++,
       requestId: input.requestId,
@@ -247,14 +271,14 @@ export class InMemoryStorage implements FixFlowStore {
     return clone(entry);
   }
 
-  findFeedbackByRequestId(requestId: number): FeedbackRecord | undefined {
+  async findFeedbackByRequestId(requestId: number): Promise<FeedbackRecord | undefined> {
     for (const entry of this.feedback.values()) {
       if (entry.requestId === requestId) return clone(entry);
     }
     return undefined;
   }
 
-  listFeedback(): FeedbackRecord[] {
+  async listFeedback(): Promise<FeedbackRecord[]> {
     return clone([...this.feedback.values()]);
   }
 }

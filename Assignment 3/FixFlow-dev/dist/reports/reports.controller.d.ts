@@ -4,7 +4,7 @@ import { ReportsService } from './reports.service';
 export declare class ReportsController {
     private readonly reportsService;
     constructor(reportsService: ReportsService);
-    dashboard(user: AuthUser): {
+    dashboard(user: AuthUser): Promise<{
         role: Role.REQUESTER;
         totalRequests: number;
         countsByStatus: {
@@ -76,8 +76,8 @@ export declare class ReportsController {
         assignedJobs?: undefined;
         currentWorkload?: undefined;
         capacity?: undefined;
-    };
-    technicianReport(): {
+    }>;
+    technicianReport(): Promise<{
         technicianId: number;
         fullName: string;
         email: string;
@@ -86,5 +86,5 @@ export declare class ReportsController {
         resolvedJobs: number;
         feedbackCount: number;
         averageRating: number;
-    }[];
+    }[]>;
 }

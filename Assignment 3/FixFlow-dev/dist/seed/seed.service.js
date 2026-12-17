@@ -22,16 +22,16 @@ let SeedService = SeedService_1 = class SeedService {
         this.store = store;
         this.logger = new common_1.Logger(SeedService_1.name);
     }
-    onApplicationBootstrap() {
+    async onApplicationBootstrap() {
         if (process.env.SEED_ON_START === 'false') {
             this.logger.log('Seeding disabled by SEED_ON_START=false');
             return;
         }
-        if (this.store.listUsers().length > 0) {
-            this.logger.log('Store already contains data - seed skipped');
+        if ((await this.store.listUsers()).length > 0) {
+            this.logger.log('Database already contains data - seed skipped');
             return;
         }
-        (0, seed_data_1.seedStore)(this.store);
+        await (0, seed_data_1.seedStore)(this.store);
         this.logger.log('Demo data seeded successfully');
         for (const account of seed_data_1.DEMO_ACCOUNTS) {
             this.logger.log(`DEMO ${account.role.padEnd(10)} ${account.email}`);

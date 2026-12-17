@@ -20,22 +20,23 @@ let ReportsService = class ReportsService {
     constructor(store) {
         this.store = store;
     }
-    dashboard(user) {
+    async dashboard(user) {
         if (user.role === entities_1.Role.REQUESTER) {
-            const requests = this.store.listRequests({ requesterId: user.userId });
+            const [requests, feedback] = await Promise.all([
+                this.store.listRequests({ requesterId: user.userId }),
+                this.store.listFeedback(),
+            ]);
             return {
                 role: user.role,
                 totalRequests: requests.length,
                 countsByStatus: this.countByStatus(requests),
                 activeRequests: requests.filter((request) => request.status !== entities_1.RequestStatus.CLOSED &&
                     request.status !== entities_1.RequestStatus.CANCELLED).length,
-                feedbackSubmitted: this.store
-                    .listFeedback()
-                    .filter((feedback) => feedback.requesterId === user.userId).length,
+                feedbackSubmitted: feedback.filter((entry) => entry.requesterId === user.userId).length,
             };
         }
         if (user.role === entities_1.Role.TECHNICIAN) {
-            const assigned = this.store.listRequests({ technicianId: user.userId });
+            const assigned = await this.store.listRequests({ technicianId: user.userId });
             return {
                 role: user.role,
                 assignedJobs: assigned.length,
@@ -45,10 +46,12 @@ let ReportsService = class ReportsService {
                 capacity: 3,
             };
         }
-        const allRequests = this.store.listRequests();
-        const categories = this.store.listCategories();
-        const technicians = this.store.listTechnicians();
-        const feedback = this.store.listFeedback();
+        const [allRequests, categories, technicians, feedback] = await Promise.all([
+            this.store.listRequests(),
+            this.store.listCategories(),
+            this.store.listTechnicians(),
+            this.store.listFeedback(),
+        ]);
         return {
             role: user.role,
             totalRequests: allRequests.length,
@@ -74,10 +77,12 @@ let ReportsService = class ReportsService {
             }),
         };
     }
-    technicianReport() {
-        const technicians = this.store.listTechnicians();
-        const feedback = this.store.listFeedback();
-        const requests = this.store.listRequests();
+    async technicianReport() {
+        const [technicians, feedback, requests] = await Promise.all([
+            this.store.listTechnicians(),
+            this.store.listFeedback(),
+            this.store.listRequests(),
+        ]);
         return technicians.map((technician) => {
             const techFeedback = feedback.filter((entry) => entry.technicianId === technician.id);
             const sum = techFeedback.reduce((total, entry) => total + entry.rating, 0);

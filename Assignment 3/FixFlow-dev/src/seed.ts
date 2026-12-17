@@ -7,29 +7,33 @@ import { FIXFLOW_STORE } from './storage/storage.tokens';
 import { FixFlowStore } from './storage/storage.contract';
 
 /**
- * `npm run seed` boots the in-memory store, seeds it and prints the demo data.
- * Because the store is in-memory, the API also seeds automatically on startup
- * when SEED_ON_START is not "false". Running this command is a reproducible
- * check that the seed is valid; the running server will seed itself.
+ * `npm run seed` seeds the PostgreSQL database if it is empty and prints
+ * the demo data. Pass `-- --reset` to truncate all tables and reseed.
  */
 async function main() {
   process.env.SEED_ON_START = 'false';
+  const reset = process.argv.includes('--reset');
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['log', 'error', 'warn'],
   });
   const store = app.get<FixFlowStore>(FIXFLOW_STORE);
-  if (store.listUsers().length === 0) {
-    seedStore(store);
+  if (reset) {
+    await store.reset();
   }
+  if ((await store.listUsers()).length === 0) {
+    await seedStore(store);
+  }
+  const requests = await store.listRequests();
+  const historyCounts = await Promise.all(
+    requests.map((request) => store.listHistoryByRequestId(request.id)),
+  );
   const counts = {
-    users: store.listUsers().length,
-    technicians: store.listTechnicians().length,
-    categories: store.listCategories().length,
-    requests: store.listRequests().length,
-    history: store
-      .listRequests()
-      .reduce((sum, request) => sum + store.listHistoryByRequestId(request.id).length, 0),
-    feedback: store.listFeedback().length,
+    users: (await store.listUsers()).length,
+    technicians: (await store.listTechnicians()).length,
+    categories: (await store.listCategories()).length,
+    requests: requests.length,
+    history: historyCounts.reduce((sum, rows) => sum + rows.length, 0),
+    feedback: (await store.listFeedback()).length,
   };
   Logger.log('Seed completed', 'Seed');
   Logger.log(JSON.stringify(counts, null, 2), 'Seed');

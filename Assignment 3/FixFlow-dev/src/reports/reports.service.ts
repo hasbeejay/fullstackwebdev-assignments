@@ -13,9 +13,12 @@ type StatusCounts = Record<RequestStatus, number>;
 export class ReportsService {
   constructor(@Inject(FIXFLOW_STORE) private readonly store: FixFlowStore) {}
 
-  dashboard(user: AuthUser) {
+  async dashboard(user: AuthUser) {
     if (user.role === Role.REQUESTER) {
-      const requests = this.store.listRequests({ requesterId: user.userId });
+      const [requests, feedback] = await Promise.all([
+        this.store.listRequests({ requesterId: user.userId }),
+        this.store.listFeedback(),
+      ]);
       return {
         role: user.role,
         totalRequests: requests.length,
@@ -25,14 +28,14 @@ export class ReportsService {
             request.status !== RequestStatus.CLOSED &&
             request.status !== RequestStatus.CANCELLED,
         ).length,
-        feedbackSubmitted: this.store
-          .listFeedback()
-          .filter((feedback) => feedback.requesterId === user.userId).length,
+        feedbackSubmitted: feedback.filter(
+          (entry) => entry.requesterId === user.userId,
+        ).length,
       };
     }
 
     if (user.role === Role.TECHNICIAN) {
-      const assigned = this.store.listRequests({ technicianId: user.userId });
+      const assigned = await this.store.listRequests({ technicianId: user.userId });
       return {
         role: user.role,
         assignedJobs: assigned.length,
@@ -46,10 +49,12 @@ export class ReportsService {
       };
     }
 
-    const allRequests = this.store.listRequests();
-    const categories = this.store.listCategories();
-    const technicians = this.store.listTechnicians();
-    const feedback = this.store.listFeedback();
+    const [allRequests, categories, technicians, feedback] = await Promise.all([
+      this.store.listRequests(),
+      this.store.listCategories(),
+      this.store.listTechnicians(),
+      this.store.listFeedback(),
+    ]);
 
     return {
       role: user.role,
@@ -82,10 +87,12 @@ export class ReportsService {
     };
   }
 
-  technicianReport() {
-    const technicians = this.store.listTechnicians();
-    const feedback = this.store.listFeedback();
-    const requests = this.store.listRequests();
+  async technicianReport() {
+    const [technicians, feedback, requests] = await Promise.all([
+      this.store.listTechnicians(),
+      this.store.listFeedback(),
+      this.store.listRequests(),
+    ]);
 
     return technicians.map((technician) => {
       const techFeedback = feedback.filter(

@@ -5,7 +5,7 @@ type StatusCounts = Record<RequestStatus, number>;
 export declare class ReportsService {
     private readonly store;
     constructor(store: FixFlowStore);
-    dashboard(user: AuthUser): {
+    dashboard(user: AuthUser): Promise<{
         role: Role.REQUESTER;
         totalRequests: number;
         countsByStatus: StatusCounts;
@@ -49,8 +49,8 @@ export declare class ReportsService {
         assignedJobs?: undefined;
         currentWorkload?: undefined;
         capacity?: undefined;
-    };
-    technicianReport(): {
+    }>;
+    technicianReport(): Promise<{
         technicianId: number;
         fullName: string;
         email: string;
@@ -59,7 +59,7 @@ export declare class ReportsService {
         resolvedJobs: number;
         feedbackCount: number;
         averageRating: number;
-    }[];
+    }[]>;
     private countByStatus;
 }
 export {};

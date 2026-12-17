@@ -24,8 +24,26 @@ let InMemoryStorage = class InMemoryStorage {
         this.nextRequestId = 1;
         this.nextHistoryId = 1;
         this.nextFeedbackId = 1;
+        this.txQueue = Promise.resolve();
     }
-    createUser(input) {
+    withTransaction(work) {
+        const run = this.txQueue.then(() => work(this));
+        this.txQueue = run.then(() => undefined, () => undefined);
+        return run;
+    }
+    async reset() {
+        this.users.clear();
+        this.categories.clear();
+        this.requests.clear();
+        this.history.clear();
+        this.feedback.clear();
+        this.nextUserId = 1;
+        this.nextCategoryId = 1;
+        this.nextRequestId = 1;
+        this.nextHistoryId = 1;
+        this.nextFeedbackId = 1;
+    }
+    async createUser(input) {
         const user = {
             id: this.nextUserId++,
             fullName: input.fullName,
@@ -38,23 +56,23 @@ let InMemoryStorage = class InMemoryStorage {
         this.users.set(user.id, user);
         return clone(user);
     }
-    findUserById(id) {
+    async findUserById(id) {
         return clone(this.users.get(id));
     }
-    findUserByEmail(normalizedEmail) {
+    async findUserByEmail(normalizedEmail) {
         for (const user of this.users.values()) {
             if (user.email === normalizedEmail)
                 return clone(user);
         }
         return undefined;
     }
-    listUsers() {
+    async listUsers() {
         return clone([...this.users.values()]);
     }
-    listTechnicians() {
+    async listTechnicians() {
         return clone([...this.users.values()].filter((u) => u.role === entities_1.Role.TECHNICIAN));
     }
-    createCategory(input) {
+    async createCategory(input) {
         const now = new Date().toISOString();
         const category = {
             id: this.nextCategoryId++,
@@ -67,10 +85,10 @@ let InMemoryStorage = class InMemoryStorage {
         this.categories.set(category.id, category);
         return clone(category);
     }
-    findCategoryById(id) {
+    async findCategoryById(id) {
         return clone(this.categories.get(id));
     }
-    findCategoryByName(name) {
+    async findCategoryByName(name) {
         const target = name.toLowerCase();
         for (const category of this.categories.values()) {
             if (category.name.toLowerCase() === target)
@@ -78,11 +96,11 @@ let InMemoryStorage = class InMemoryStorage {
         }
         return undefined;
     }
-    listCategories(activeOnly = false) {
+    async listCategories(activeOnly = false) {
         const all = [...this.categories.values()];
         return clone(activeOnly ? all.filter((c) => c.active) : all);
     }
-    updateCategory(id, patch) {
+    async updateCategory(id, patch) {
         const current = this.categories.get(id);
         if (!current)
             throw new Error(`Category ${id} not found`);
@@ -94,7 +112,7 @@ let InMemoryStorage = class InMemoryStorage {
         this.categories.set(id, updated);
         return clone(updated);
     }
-    createRequest(input) {
+    async createRequest(input) {
         const now = new Date().toISOString();
         const request = {
             id: this.nextRequestId++,
@@ -114,10 +132,10 @@ let InMemoryStorage = class InMemoryStorage {
         this.requests.set(request.id, request);
         return clone(request);
     }
-    findRequestById(id) {
+    async findRequestById(id) {
         return clone(this.requests.get(id));
     }
-    listRequests(filter = {}) {
+    async listRequests(filter = {}) {
         const search = filter.search?.toLowerCase();
         return clone([...this.requests.values()].filter((request) => {
             if (search && !request.title.toLowerCase().includes(search))
@@ -137,7 +155,7 @@ let InMemoryStorage = class InMemoryStorage {
             return true;
         }));
     }
-    updateRequest(id, patch) {
+    async updateRequest(id, patch) {
         const current = this.requests.get(id);
         if (!current)
             throw new Error(`Request ${id} not found`);
@@ -145,16 +163,16 @@ let InMemoryStorage = class InMemoryStorage {
         this.requests.set(id, updated);
         return clone(updated);
     }
-    countActiveRequestsByRequester(requesterId) {
+    async countActiveRequestsByRequester(requesterId) {
         return [...this.requests.values()].filter((request) => request.requesterId === requesterId &&
             entities_1.ACTIVE_STATUSES.includes(request.status)).length;
     }
-    countActiveAssignmentsByTechnician(technicianId) {
+    async countActiveAssignmentsByTechnician(technicianId) {
         return [...this.requests.values()].filter((request) => request.assignedTechnicianId === technicianId &&
             (request.status === entities_1.RequestStatus.ASSIGNED ||
                 request.status === entities_1.RequestStatus.IN_PROGRESS)).length;
     }
-    addHistory(input) {
+    async addHistory(input) {
         const entry = {
             id: this.nextHistoryId++,
             requestId: input.requestId,
@@ -167,12 +185,12 @@ let InMemoryStorage = class InMemoryStorage {
         this.history.set(entry.id, entry);
         return clone(entry);
     }
-    listHistoryByRequestId(requestId) {
+    async listHistoryByRequestId(requestId) {
         return clone([...this.history.values()]
             .filter((entry) => entry.requestId === requestId)
             .sort((a, b) => a.id - b.id));
     }
-    createFeedback(input) {
+    async createFeedback(input) {
         const entry = {
             id: this.nextFeedbackId++,
             requestId: input.requestId,
@@ -185,14 +203,14 @@ let InMemoryStorage = class InMemoryStorage {
         this.feedback.set(entry.id, entry);
         return clone(entry);
     }
-    findFeedbackByRequestId(requestId) {
+    async findFeedbackByRequestId(requestId) {
         for (const entry of this.feedback.values()) {
             if (entry.requestId === requestId)
                 return clone(entry);
         }
         return undefined;
     }
-    listFeedback() {
+    async listFeedback() {
         return clone([...this.feedback.values()]);
     }
 };

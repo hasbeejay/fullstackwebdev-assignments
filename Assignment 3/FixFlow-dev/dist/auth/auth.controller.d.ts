@@ -12,5 +12,5 @@ export declare class AuthController {
         accessToken: string;
         user: ReturnType<typeof import("../storage/entities").toPublicUser>;
     }>;
-    me(user: AuthUser): import("../storage/entities").PublicUser;
+    me(user: AuthUser): Promise<import("../storage/entities").PublicUser>;
 }

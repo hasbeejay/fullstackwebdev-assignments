@@ -3,12 +3,16 @@
 **Student:** Haseeb Jalil  
 **Class:** BSCS VA  
 **Registration No.:** 241908  
-**Course assignment:** Assignment 2 - FixFlow backend
+**Course assignment:** Assignment 3 - FixFlow backend with PostgreSQL persistence
 
 FixFlow is a NestJS + TypeScript REST API for campus maintenance requests. Campus members
 register as requesters, dispatchers assign eligible technicians, technicians do the work, and
 the requester confirms completion and leaves feedback. Role permissions, ownership and the
 allowed status transitions are enforced on the server.
+
+Assignment 3 attaches a **PostgreSQL** database through the `pg` driver. All application data
+(users, categories, requests, status history and feedback) is stored in PostgreSQL, and the
+deterministic Assignment 2 demo data is migrated/seeded into the database.
 
 ---
 
@@ -21,12 +25,27 @@ allowed status transitions are enforced on the server.
 | NestJS | 10.4.22 (`@nestjs/*` 10.4.x) |
 | TypeScript | 5.9.3 |
 | Jest | 29.7.0 |
+| PostgreSQL | 16 (`pg` 8.x driver) |
 
-The project uses CommonJS output and an in-memory store, so no database is required.
+The application persists everything in PostgreSQL. The in-memory store is kept only for unit
+tests and the `FIXFLOW_STORE` replacement demo.
 
 ---
 
-## 2. Quick start
+## 2. Database setup and quick start
+
+The local PostgreSQL server is available on `localhost:5432`. The FixFlow database and role
+are already provisioned:
+
+```sql
+CREATE ROLE fixflow_user LOGIN PASSWORD 'fixflow_password';
+CREATE DATABASE fixflow OWNER fixflow_user;
+CREATE DATABASE fixflow_test OWNER fixflow_user;  -- used by e2e tests
+```
+
+The schema lives in `db/schema.sql` and is applied idempotently when the API/storage starts.
+The tables are `users`, `categories`, `user_supported_categories`, `service_requests`,
+`status_history` and `feedback` with foreign keys, check constraints and indexes.
 
 ```bash
 # 1. Install dependencies
@@ -34,12 +53,13 @@ npm install
 
 # 2. Create local environment configuration
 cp .env.example .env
-# Edit JWT_SECRET if you want; the default development secret works locally.
+# DATABASE_URL defaults to:
+# postgresql://fixflow_user:fixflow_password@localhost:5432/fixflow
 
-# 3. (Optional) Verify the deterministic seed and print demo accounts
-npm run seed
+# 3. Migrate the seed data into PostgreSQL (use --reset to truncate and reseed)
+npm run seed:reset     # or: npm run seed
 
-# 4. Start the API (seeds automatically because SEED_ON_START is not "false")
+# 4. Start the API (also seeds automatically if the database is empty)
 npm run start:dev
 # or: npm run start
 ```
@@ -107,17 +127,18 @@ Seed contents:
 > IDs above are deterministic for a fresh process because the store assigns sequential IDs.
 > The Postman collection uses technician 3, category 1 and seeded request 4.
 
-### Seed command and storage reset behaviour
-
-The storage implementation is **in memory** (required by the assignment). Therefore:
+### Seed command and persistence behaviour
 
 - The API seeds itself automatically on startup when `SEED_ON_START` is not `false` and the
-  store is empty.
-- `npm run seed` boots the same store in a short-lived process, seeds it, prints counts and
-  demo accounts. Because that process exits, the running server is unaffected; it performs
-  its own identical seed at startup. This makes the seed reproducible without a database.
-- Restarting the API resets all data to the seed. Set `SEED_ON_START=false` to start empty.
-- Tests create a fresh Nest application (and therefore a fresh store) in each run.
+  database has no users.
+- `npm run seed` seeds the PostgreSQL database if it is empty and prints counts and demo
+  accounts.
+- `npm run seed:reset` truncates all tables (`RESTART IDENTITY`) and inserts the deterministic
+  demo data, restoring IDs 1-6 for users, 1-4 for categories and 1-5 for requests.
+- Data persists across API restarts. Set `SEED_ON_START=false` to disable auto-seeding.
+- The e2e suite uses the separate `fixflow_test` database (override with `TEST_DATABASE_URL`)
+  and resets it before each run.
+- `InMemoryStorage` remains available for unit tests and the storage replacement demo.
 
 ---
 
@@ -352,7 +373,7 @@ src/
   categories/     CategoriesModule + DTOs
   requests/       RequestsModule + workflow DTOs + workflow service
   reports/        ReportsModule, dashboard and technician reports
-  storage/        StorageModule, FIXFLOW_STORE token, contract, in-memory implementation
+  storage/        StorageModule, FIXFLOW_STORE token, contract, PostgreSQL + in-memory stores
   seed/           deterministic seed data + startup SeedService
   common/         decorators, roles guard, middleware, response interceptor
   demo/           storage replacement demo script
@@ -365,7 +386,8 @@ src/
 - Shared storage is provided once by `StorageModule` and imported by feature modules.
   No service or repository is manually instantiated.
 - `FIXFLOW_STORE` is a string token for the typed `FixFlowStore` contract.
-  `StorageModule` binds it to `InMemoryStorage`; tests/demo rebind it to a fake.
+  `StorageModule` binds it to `PostgresStorage`; tests/demo can rebind it to an in-memory fake.
+- `db/schema.sql` is the PostgreSQL schema; it is applied automatically on first query.
 - JWT secret and expiry come from environment variables (`JWT_SECRET`, `JWT_EXPIRES_IN`).
 - `APP_GUARD` registers authentication then roles globally; `@Public()` opts out auth routes.
 - `APP_INTERCEPTOR` wraps successful responses; exceptions bypass it.
@@ -392,18 +414,16 @@ service (no DTO or guard assumes the ID has already been transformed).
 
 ### Concurrency strategy
 
-`FixFlowStore` methods and all critical workflow methods are **synchronous**. Node runs one
-JavaScript function to completion before handling the next request, so a service's
-"read -> check limits/status -> write -> append history" block is indivisible in the required
-single-process deployment. Failed checks throw before any write, so history is untouched.
+Every mutating workflow runs inside `FixFlowStore.withTransaction()`. `PostgresStorage`
+opens a transaction and takes a PostgreSQL advisory transaction lock (`pg_advisory_xact_lock`),
+so the service's "read -> check limits/status -> write -> append history" block is serialized
+and indivisible even with concurrent HTTP requests. Failed checks roll back before any write,
+so history is untouched.
 
 This is demonstrated by e2e tests that fire competing HTTP requests with `Promise.all`:
 
 - 3 existing + 3 concurrent creates => exactly 2 succeed, 1 returns 409, total remains 5.
 - 4 concurrent assignments to the same technician => exactly 3 succeed, 1 returns 409.
-
-For a multi-process/database deployment, the same service boundaries would wrap these blocks
-in a database transaction/row lock; business rules would not change.
 
 ---
 
@@ -433,10 +453,9 @@ Environment template: `postman/FixFlow.postman_environment.json`
 
 ## 9. Known limitations
 
-- Storage is **in memory** by assignment design; restarting resets data. There is no database
-  persistence.
-- Concurrency safety is guaranteed for one Node process. Multiple API instances would need a
-  transactional database.
+- Storage is PostgreSQL; data persists across restarts until `npm run seed:reset` is run.
+- Concurrency safety is enforced by serialized PostgreSQL transactions (advisory lock), so it
+  also holds across multiple API processes sharing the database.
 - Reassignment after assignment is intentionally not supported (outside required scope).
 - Refresh tokens/logout revocation are optional in the brief and are not implemented.
 - Privileged accounts exist only through the seed; there is no public technician/dispatcher

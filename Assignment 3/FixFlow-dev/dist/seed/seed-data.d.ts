@@ -13,4 +13,4 @@ export declare const DEMO_ACCOUNTS: ({
     name: string;
     supports: string;
 })[];
-export declare function seedStore(store: FixFlowStore): void;
+export declare function seedStore(store: FixFlowStore): Promise<void>;

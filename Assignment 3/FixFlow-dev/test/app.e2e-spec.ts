@@ -3,6 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { FixFlowStore } from '../src/storage/storage.contract';
+import { FIXFLOW_STORE } from '../src/storage/storage.tokens';
 
 const DEMO_PASSWORD = 'Passw0rd1';
 const PASSWORD = 'Secret123';
@@ -78,9 +80,17 @@ describe('FixFlow API (e2e)', () => {
 
   beforeAll(async () => {
     process.env.SEED_ON_START = 'true';
+    process.env.DATABASE_URL =
+      process.env.TEST_DATABASE_URL ||
+      'postgresql://fixflow_user:fixflow_password@localhost:5432/fixflow_test';
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
+
+    // Reset the dedicated test database so every run starts from the
+    // deterministic seed (the app seeds automatically on init).
+    const store = moduleRef.get<FixFlowStore>(FIXFLOW_STORE);
+    await store.reset();
 
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');

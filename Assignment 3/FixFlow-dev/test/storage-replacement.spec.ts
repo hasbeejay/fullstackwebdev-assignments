@@ -12,7 +12,7 @@ import { UsersService } from '../src/users/users.service';
 class RecordingStorage extends InMemoryStorage {
   createUserCalls = 0;
 
-  override createUser(input: CreateUserInput) {
+  override async createUser(input: CreateUserInput) {
     this.createUserCalls += 1;
     return super.createUser(input);
   }
@@ -39,7 +39,7 @@ describe('FIXFLOW_STORE token replacement', () => {
     expect(created.email).toBe('token.swap@example.test');
     expect((created as any).passwordHash).toBeUndefined();
     expect(fakeStore.createUserCalls).toBe(1);
-    expect(fakeStore.findUserByEmail('token.swap@example.test')).toBeDefined();
+    expect(await fakeStore.findUserByEmail('token.swap@example.test')).toBeDefined();
 
     // Duplicate detection still runs through the replacement binding.
     await expect(

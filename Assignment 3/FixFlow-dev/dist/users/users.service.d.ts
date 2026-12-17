@@ -9,11 +9,11 @@ export declare class UsersService {
         email: string;
         password: string;
     }): Promise<PublicUser>;
-    findRecordByEmail(email: string): UserRecord | undefined;
-    getRecordById(id: number): UserRecord;
-    getPublicById(id: number): PublicUser;
-    listTechnicians(): Array<PublicUser & {
+    findRecordByEmail(email: string): Promise<UserRecord | undefined>;
+    getRecordById(id: number): Promise<UserRecord>;
+    getPublicById(id: number): Promise<PublicUser>;
+    listTechnicians(): Promise<Array<PublicUser & {
         activeAssignmentCount: number;
         supportedCategories: string[];
-    }>;
+    }>>;
 }

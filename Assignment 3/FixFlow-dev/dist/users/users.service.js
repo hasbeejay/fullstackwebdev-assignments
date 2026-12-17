@@ -28,35 +28,41 @@ let UsersService = class UsersService {
     async createRequester(input) {
         const passwordHash = await (0, bcryptjs_1.hash)(input.password, 10);
         const email = normalizeEmail(input.email);
-        if (this.store.findUserByEmail(email)) {
-            throw new common_1.ConflictException('An account with this email already exists');
-        }
-        const user = this.store.createUser({
-            fullName: input.fullName,
-            email,
-            passwordHash,
-            role: entities_1.Role.REQUESTER,
-            supportedCategoryIds: [],
+        return this.store.withTransaction(async (tx) => {
+            if (await tx.findUserByEmail(email)) {
+                throw new common_1.ConflictException('An account with this email already exists');
+            }
+            const user = await tx.createUser({
+                fullName: input.fullName,
+                email,
+                passwordHash,
+                role: entities_1.Role.REQUESTER,
+                supportedCategoryIds: [],
+            });
+            return (0, entities_1.toPublicUser)(user);
         });
-        return (0, entities_1.toPublicUser)(user);
     }
-    findRecordByEmail(email) {
+    async findRecordByEmail(email) {
         return this.store.findUserByEmail(normalizeEmail(email));
     }
-    getRecordById(id) {
-        const user = this.store.findUserById(id);
+    async getRecordById(id) {
+        const user = await this.store.findUserById(id);
         if (!user)
             throw new common_1.NotFoundException('User not found');
         return user;
     }
-    getPublicById(id) {
-        return (0, entities_1.toPublicUser)(this.getRecordById(id));
+    async getPublicById(id) {
+        return (0, entities_1.toPublicUser)(await this.getRecordById(id));
     }
-    listTechnicians() {
-        const categories = this.store.listCategories();
-        return this.store.listTechnicians().map((tech) => ({
+    async listTechnicians() {
+        const [categories, technicians] = await Promise.all([
+            this.store.listCategories(),
+            this.store.listTechnicians(),
+        ]);
+        const counts = await Promise.all(technicians.map((tech) => this.store.countActiveAssignmentsByTechnician(tech.id)));
+        return technicians.map((tech, index) => ({
             ...(0, entities_1.toPublicUser)(tech),
-            activeAssignmentCount: this.store.countActiveAssignmentsByTechnician(tech.id),
+            activeAssignmentCount: counts[index],
             supportedCategories: tech.supportedCategoryIds
                 .map((id) => categories.find((category) => category.id === id)?.name)
                 .filter((name) => Boolean(name)),

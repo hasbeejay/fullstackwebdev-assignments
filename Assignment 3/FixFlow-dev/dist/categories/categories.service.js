@@ -19,36 +19,40 @@ let CategoriesService = class CategoriesService {
     constructor(store) {
         this.store = store;
     }
-    listActive() {
+    async listActive() {
         return this.store.listCategories(true);
     }
-    create(dto) {
-        if (this.store.findCategoryByName(dto.name)) {
-            throw new common_1.ConflictException('A category with this name already exists');
-        }
-        return this.store.createCategory({
-            name: dto.name,
-            description: dto.description,
-            active: dto.active ?? true,
-        });
-    }
-    update(id, dto) {
-        const category = this.store.findCategoryById(id);
-        if (!category)
-            throw new common_1.NotFoundException('Category not found');
-        if (Object.keys(dto).length === 0) {
-            throw new common_1.BadRequestException('Update body must contain at least one field');
-        }
-        if (dto.name !== undefined) {
-            const existing = this.store.findCategoryByName(dto.name);
-            if (existing && existing.id !== id) {
+    async create(dto) {
+        return this.store.withTransaction(async (tx) => {
+            if (await tx.findCategoryByName(dto.name)) {
                 throw new common_1.ConflictException('A category with this name already exists');
             }
-        }
-        return this.store.updateCategory(id, {
-            ...(dto.name !== undefined ? { name: dto.name } : {}),
-            ...(dto.description !== undefined ? { description: dto.description } : {}),
-            ...(dto.active !== undefined ? { active: dto.active } : {}),
+            return tx.createCategory({
+                name: dto.name,
+                description: dto.description,
+                active: dto.active ?? true,
+            });
+        });
+    }
+    async update(id, dto) {
+        return this.store.withTransaction(async (tx) => {
+            const category = await tx.findCategoryById(id);
+            if (!category)
+                throw new common_1.NotFoundException('Category not found');
+            if (Object.keys(dto).length === 0) {
+                throw new common_1.BadRequestException('Update body must contain at least one field');
+            }
+            if (dto.name !== undefined) {
+                const existing = await tx.findCategoryByName(dto.name);
+                if (existing && existing.id !== id) {
+                    throw new common_1.ConflictException('A category with this name already exists');
+                }
+            }
+            return tx.updateCategory(id, {
+                ...(dto.name !== undefined ? { name: dto.name } : {}),
+                ...(dto.description !== undefined ? { description: dto.description } : {}),
+                ...(dto.active !== undefined ? { active: dto.active } : {}),
+            });
         });
     }
 };

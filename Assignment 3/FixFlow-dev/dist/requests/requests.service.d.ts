@@ -11,7 +11,7 @@ import { UpdateRequestDto } from './dto/update-request.dto';
 export declare class RequestsService {
     private readonly store;
     constructor(store: FixFlowStore);
-    list(query: ListRequestsQueryDto, user: AuthUser): {
+    list(query: ListRequestsQueryDto, user: AuthUser): Promise<{
         items: RequestRecord[];
         pagination: {
             page: number;
@@ -19,8 +19,8 @@ export declare class RequestsService {
             total: number;
             totalPages: number;
         };
-    };
-    details(id: number, user: AuthUser): {
+    }>;
+    details(id: number, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -49,8 +49,8 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
-    create(dto: CreateRequestDto, user: AuthUser): {
+    }>;
+    create(dto: CreateRequestDto, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -79,8 +79,8 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
-    update(id: number, dto: UpdateRequestDto, user: AuthUser): {
+    }>;
+    update(id: number, dto: UpdateRequestDto, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -109,8 +109,8 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
-    cancel(id: number, user: AuthUser): {
+    }>;
+    cancel(id: number, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -139,8 +139,8 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
-    close(id: number, user: AuthUser): {
+    }>;
+    close(id: number, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -169,8 +169,8 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
-    reopen(id: number, dto: ReopenRequestDto, user: AuthUser): {
+    }>;
+    reopen(id: number, dto: ReopenRequestDto, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -199,9 +199,9 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
-    submitFeedback(id: number, dto: FeedbackDto, user: AuthUser): FeedbackRecord;
-    assign(id: number, dto: AssignTechnicianDto, user: AuthUser): {
+    }>;
+    submitFeedback(id: number, dto: FeedbackDto, user: AuthUser): Promise<FeedbackRecord>;
+    assign(id: number, dto: AssignTechnicianDto, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -230,8 +230,8 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
-    start(id: number, user: AuthUser): {
+    }>;
+    start(id: number, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -260,8 +260,8 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
-    resolve(id: number, dto: ResolveRequestDto, user: AuthUser): {
+    }>;
+    resolve(id: number, dto: ResolveRequestDto, user: AuthUser): Promise<{
         category: {
             id: number;
             name: string;
@@ -290,7 +290,7 @@ export declare class RequestsService {
         resolutionNote: string | null;
         createdAt: string;
         updatedAt: string;
-    };
+    }>;
     private findOrThrow;
     private assertCanView;
     private assertOwner;

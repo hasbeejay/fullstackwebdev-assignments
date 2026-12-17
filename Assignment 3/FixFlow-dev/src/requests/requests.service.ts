@@ -36,7 +36,7 @@ export class RequestsService {
   // Reads (scoping is applied in storage before totals and pagination)
   // -------------------------------------------------------------------------
 
-  list(query: ListRequestsQueryDto, user: AuthUser) {
+  async list(query: ListRequestsQueryDto, user: AuthUser) {
     const scope =
       user.role === Role.REQUESTER
         ? { requesterId: user.userId }
@@ -44,7 +44,7 @@ export class RequestsService {
           ? { technicianId: user.userId }
           : {};
 
-    const filtered = this.store.listRequests({
+    const filtered = await this.store.listRequests({
       search: query.search || undefined,
       categoryId: query.categoryId,
       status: query.status,
@@ -53,8 +53,7 @@ export class RequestsService {
     });
 
     filtered.sort(
-      (a, b) =>
-        b.createdAt.localeCompare(a.createdAt) || b.id - a.id,
+      (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id,
     );
 
     const page = query.page ?? 1;
@@ -74,8 +73,8 @@ export class RequestsService {
     };
   }
 
-  details(id: number, user: AuthUser) {
-    const request = this.findOrThrow(id);
+  async details(id: number, user: AuthUser) {
+    const request = await this.findOrThrow(id);
     this.assertCanView(request, user);
     return this.buildDetails(request);
   }
@@ -84,252 +83,288 @@ export class RequestsService {
   // Requester operations
   // -------------------------------------------------------------------------
 
-  create(dto: CreateRequestDto, user: AuthUser) {
-    const category = this.store.findCategoryById(dto.categoryId);
-    if (!category) throw new NotFoundException('Category not found');
-    if (!category.active) {
-      throw new ConflictException('This category is inactive and cannot accept new requests');
-    }
-    if (
-      this.store.countActiveRequestsByRequester(user.userId) >=
-      MAX_ACTIVE_REQUESTS
-    ) {
-      throw new ConflictException(
-        `Requester already has ${MAX_ACTIVE_REQUESTS} active requests`,
-      );
-    }
-
-    const request = this.store.createRequest({
-      requesterId: user.userId,
-      title: dto.title,
-      description: dto.description,
-      categoryId: dto.categoryId,
-      building: dto.building,
-      room: dto.room,
-      priority: dto.priority,
-      status: RequestStatus.OPEN,
-    });
-    this.recordHistory(request.id, null, RequestStatus.OPEN, user.userId, 'Request created');
-    return this.buildDetails(this.findOrThrow(request.id));
-  }
-
-  update(id: number, dto: UpdateRequestDto, user: AuthUser) {
-    const request = this.findOrThrow(id);
-    this.assertOwner(request, user);
-    if (Object.keys(dto ?? {}).length === 0) {
-      throw new BadRequestException('Update body must contain at least one field');
-    }
-    if (request.status !== RequestStatus.OPEN) {
-      throw new ConflictException('Only an OPEN request can be edited');
-    }
-    if (dto.categoryId !== undefined) {
-      const category = this.store.findCategoryById(dto.categoryId);
+  async create(dto: CreateRequestDto, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const category = await tx.findCategoryById(dto.categoryId);
       if (!category) throw new NotFoundException('Category not found');
       if (!category.active) {
-        throw new ConflictException('This category is inactive');
+        throw new ConflictException(
+          'This category is inactive and cannot accept new requests',
+        );
       }
-    }
+      if (
+        (await tx.countActiveRequestsByRequester(user.userId)) >=
+        MAX_ACTIVE_REQUESTS
+      ) {
+        throw new ConflictException(
+          `Requester already has ${MAX_ACTIVE_REQUESTS} active requests`,
+        );
+      }
 
-    const updated = this.store.updateRequest(id, {
-      ...(dto.title !== undefined ? { title: dto.title } : {}),
-      ...(dto.description !== undefined ? { description: dto.description } : {}),
-      ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
-      ...(dto.building !== undefined ? { building: dto.building } : {}),
-      ...(dto.room !== undefined ? { room: dto.room } : {}),
-      ...(dto.priority !== undefined ? { priority: dto.priority } : {}),
-      updatedAt: new Date().toISOString(),
-    });
-    return this.buildDetails(updated);
-  }
-
-  cancel(id: number, user: AuthUser) {
-    const request = this.findOrThrow(id);
-    this.assertOwner(request, user);
-    if (request.status !== RequestStatus.OPEN) {
-      throw new ConflictException('Only an OPEN request can be cancelled');
-    }
-    this.store.updateRequest(id, {
-      status: RequestStatus.CANCELLED,
-      updatedAt: new Date().toISOString(),
-    });
-    this.recordHistory(
-      id,
-      RequestStatus.OPEN,
-      RequestStatus.CANCELLED,
-      user.userId,
-      'Cancelled by requester',
-    );
-    return this.buildDetails(this.findOrThrow(id));
-  }
-
-  close(id: number, user: AuthUser) {
-    const request = this.findOrThrow(id);
-    this.assertOwner(request, user);
-    if (request.status !== RequestStatus.RESOLVED) {
-      throw new ConflictException('Only a RESOLVED request can be closed');
-    }
-    this.store.updateRequest(id, {
-      status: RequestStatus.CLOSED,
-      updatedAt: new Date().toISOString(),
-    });
-    this.recordHistory(
-      id,
-      RequestStatus.RESOLVED,
-      RequestStatus.CLOSED,
-      user.userId,
-      'Completion confirmed by requester',
-    );
-    return this.buildDetails(this.findOrThrow(id));
-  }
-
-  reopen(id: number, dto: ReopenRequestDto, user: AuthUser) {
-    const request = this.findOrThrow(id);
-    this.assertOwner(request, user);
-    if (request.status !== RequestStatus.RESOLVED) {
-      throw new ConflictException('Only a RESOLVED request can be reopened');
-    }
-    if (
-      this.store.countActiveRequestsByRequester(user.userId) >=
-      MAX_ACTIVE_REQUESTS
-    ) {
-      throw new ConflictException(
-        `Cannot reopen: requester already has ${MAX_ACTIVE_REQUESTS} active requests`,
+      const request = await tx.createRequest({
+        requesterId: user.userId,
+        title: dto.title,
+        description: dto.description,
+        categoryId: dto.categoryId,
+        building: dto.building,
+        room: dto.room,
+        priority: dto.priority,
+        status: RequestStatus.OPEN,
+      });
+      await this.recordHistory(
+        tx,
+        request.id,
+        null,
+        RequestStatus.OPEN,
+        user.userId,
+        'Request created',
       );
-    }
-
-    // Reopening clears the assignment and makes the request OPEN again.
-    this.store.updateRequest(id, {
-      status: RequestStatus.OPEN,
-      assignedTechnicianId: null,
-      resolutionNote: null,
-      updatedAt: new Date().toISOString(),
+      return this.buildDetails(await this.findOrThrow(request.id, tx), tx);
     });
-    this.recordHistory(
-      id,
-      RequestStatus.RESOLVED,
-      RequestStatus.OPEN,
-      user.userId,
-      dto.reason,
-    );
-    return this.buildDetails(this.findOrThrow(id));
   }
 
-  submitFeedback(id: number, dto: FeedbackDto, user: AuthUser) {
-    const request = this.findOrThrow(id);
-    this.assertOwner(request, user);
-    if (request.status !== RequestStatus.CLOSED) {
-      throw new ConflictException('Feedback can only be submitted for a CLOSED request');
-    }
-    if (this.store.findFeedbackByRequestId(id)) {
-      throw new ConflictException('Feedback has already been submitted for this request');
-    }
-    const feedback: FeedbackRecord = this.store.createFeedback({
-      requestId: id,
-      requesterId: user.userId,
-      technicianId: request.assignedTechnicianId,
-      rating: dto.rating,
-      comment: dto.comment?.length ? dto.comment : null,
+  async update(id: number, dto: UpdateRequestDto, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const request = await this.findOrThrow(id, tx);
+      this.assertOwner(request, user);
+      if (Object.keys(dto ?? {}).length === 0) {
+        throw new BadRequestException('Update body must contain at least one field');
+      }
+      if (request.status !== RequestStatus.OPEN) {
+        throw new ConflictException('Only an OPEN request can be edited');
+      }
+      if (dto.categoryId !== undefined) {
+        const category = await tx.findCategoryById(dto.categoryId);
+        if (!category) throw new NotFoundException('Category not found');
+        if (!category.active) {
+          throw new ConflictException('This category is inactive');
+        }
+      }
+
+      const updated = await tx.updateRequest(id, {
+        ...(dto.title !== undefined ? { title: dto.title } : {}),
+        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.categoryId !== undefined ? { categoryId: dto.categoryId } : {}),
+        ...(dto.building !== undefined ? { building: dto.building } : {}),
+        ...(dto.room !== undefined ? { room: dto.room } : {}),
+        ...(dto.priority !== undefined ? { priority: dto.priority } : {}),
+        updatedAt: new Date().toISOString(),
+      });
+      return this.buildDetails(updated, tx);
     });
-    return feedback;
+  }
+
+  async cancel(id: number, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const request = await this.findOrThrow(id, tx);
+      this.assertOwner(request, user);
+      if (request.status !== RequestStatus.OPEN) {
+        throw new ConflictException('Only an OPEN request can be cancelled');
+      }
+      await tx.updateRequest(id, {
+        status: RequestStatus.CANCELLED,
+        updatedAt: new Date().toISOString(),
+      });
+      await this.recordHistory(
+        tx,
+        id,
+        RequestStatus.OPEN,
+        RequestStatus.CANCELLED,
+        user.userId,
+        'Cancelled by requester',
+      );
+      return this.buildDetails(await this.findOrThrow(id, tx), tx);
+    });
+  }
+
+  async close(id: number, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const request = await this.findOrThrow(id, tx);
+      this.assertOwner(request, user);
+      if (request.status !== RequestStatus.RESOLVED) {
+        throw new ConflictException('Only a RESOLVED request can be closed');
+      }
+      await tx.updateRequest(id, {
+        status: RequestStatus.CLOSED,
+        updatedAt: new Date().toISOString(),
+      });
+      await this.recordHistory(
+        tx,
+        id,
+        RequestStatus.RESOLVED,
+        RequestStatus.CLOSED,
+        user.userId,
+        'Completion confirmed by requester',
+      );
+      return this.buildDetails(await this.findOrThrow(id, tx), tx);
+    });
+  }
+
+  async reopen(id: number, dto: ReopenRequestDto, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const request = await this.findOrThrow(id, tx);
+      this.assertOwner(request, user);
+      if (request.status !== RequestStatus.RESOLVED) {
+        throw new ConflictException('Only a RESOLVED request can be reopened');
+      }
+      if (
+        (await tx.countActiveRequestsByRequester(user.userId)) >=
+        MAX_ACTIVE_REQUESTS
+      ) {
+        throw new ConflictException(
+          `Cannot reopen: requester already has ${MAX_ACTIVE_REQUESTS} active requests`,
+        );
+      }
+
+      // Reopening clears the assignment and makes the request OPEN again.
+      await tx.updateRequest(id, {
+        status: RequestStatus.OPEN,
+        assignedTechnicianId: null,
+        resolutionNote: null,
+        updatedAt: new Date().toISOString(),
+      });
+      await this.recordHistory(
+        tx,
+        id,
+        RequestStatus.RESOLVED,
+        RequestStatus.OPEN,
+        user.userId,
+        dto.reason,
+      );
+      return this.buildDetails(await this.findOrThrow(id, tx), tx);
+    });
+  }
+
+  async submitFeedback(id: number, dto: FeedbackDto, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const request = await this.findOrThrow(id, tx);
+      this.assertOwner(request, user);
+      if (request.status !== RequestStatus.CLOSED) {
+        throw new ConflictException('Feedback can only be submitted for a CLOSED request');
+      }
+      if (await tx.findFeedbackByRequestId(id)) {
+        throw new ConflictException('Feedback has already been submitted for this request');
+      }
+      const feedback: FeedbackRecord = await tx.createFeedback({
+        requestId: id,
+        requesterId: user.userId,
+        technicianId: request.assignedTechnicianId,
+        rating: dto.rating,
+        comment: dto.comment?.length ? dto.comment : null,
+      });
+      return feedback;
+    });
   }
 
   // -------------------------------------------------------------------------
   // Dispatcher operations
   // -------------------------------------------------------------------------
 
-  assign(id: number, dto: AssignTechnicianDto, user: AuthUser) {
-    const request = this.findOrThrow(id);
-    if (request.status !== RequestStatus.OPEN) {
-      throw new ConflictException('Only an OPEN request can be assigned');
-    }
+  async assign(id: number, dto: AssignTechnicianDto, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const request = await this.findOrThrow(id, tx);
+      if (request.status !== RequestStatus.OPEN) {
+        throw new ConflictException('Only an OPEN request can be assigned');
+      }
 
-    const technician = this.store.findUserById(dto.technicianId);
-    if (!technician) throw new NotFoundException('Technician not found');
-    if (technician.role !== Role.TECHNICIAN) {
-      throw new BadRequestException('The selected user is not a technician');
-    }
-    if (!technician.supportedCategoryIds.includes(request.categoryId)) {
-      throw new ConflictException(
-        'The technician does not support this request category',
-      );
-    }
-    if (
-      this.store.countActiveAssignmentsByTechnician(technician.id) >=
-      MAX_ACTIVE_JOBS_PER_TECHNICIAN
-    ) {
-      throw new ConflictException(
-        `Technician already has ${MAX_ACTIVE_JOBS_PER_TECHNICIAN} active jobs`,
-      );
-    }
+      const technician = await tx.findUserById(dto.technicianId);
+      if (!technician) throw new NotFoundException('Technician not found');
+      if (technician.role !== Role.TECHNICIAN) {
+        throw new BadRequestException('The selected user is not a technician');
+      }
+      if (!technician.supportedCategoryIds.includes(request.categoryId)) {
+        throw new ConflictException(
+          'The technician does not support this request category',
+        );
+      }
+      if (
+        (await tx.countActiveAssignmentsByTechnician(technician.id)) >=
+        MAX_ACTIVE_JOBS_PER_TECHNICIAN
+      ) {
+        throw new ConflictException(
+          `Technician already has ${MAX_ACTIVE_JOBS_PER_TECHNICIAN} active jobs`,
+        );
+      }
 
-    this.store.updateRequest(id, {
-      status: RequestStatus.ASSIGNED,
-      assignedTechnicianId: technician.id,
-      updatedAt: new Date().toISOString(),
+      await tx.updateRequest(id, {
+        status: RequestStatus.ASSIGNED,
+        assignedTechnicianId: technician.id,
+        updatedAt: new Date().toISOString(),
+      });
+      await this.recordHistory(
+        tx,
+        id,
+        RequestStatus.OPEN,
+        RequestStatus.ASSIGNED,
+        user.userId,
+        `Assigned to ${technician.fullName}`,
+      );
+      return this.buildDetails(await this.findOrThrow(id, tx), tx);
     });
-    this.recordHistory(
-      id,
-      RequestStatus.OPEN,
-      RequestStatus.ASSIGNED,
-      user.userId,
-      `Assigned to ${technician.fullName}`,
-    );
-    return this.buildDetails(this.findOrThrow(id));
   }
 
   // -------------------------------------------------------------------------
   // Technician operations
   // -------------------------------------------------------------------------
 
-  start(id: number, user: AuthUser) {
-    const request = this.findOrThrow(id);
-    this.assertAssignedTechnician(request, user);
-    if (request.status !== RequestStatus.ASSIGNED) {
-      throw new ConflictException('Only an ASSIGNED request can be started');
-    }
-    this.store.updateRequest(id, {
-      status: RequestStatus.IN_PROGRESS,
-      updatedAt: new Date().toISOString(),
+  async start(id: number, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const request = await this.findOrThrow(id, tx);
+      this.assertAssignedTechnician(request, user);
+      if (request.status !== RequestStatus.ASSIGNED) {
+        throw new ConflictException('Only an ASSIGNED request can be started');
+      }
+      await tx.updateRequest(id, {
+        status: RequestStatus.IN_PROGRESS,
+        updatedAt: new Date().toISOString(),
+      });
+      await this.recordHistory(
+        tx,
+        id,
+        RequestStatus.ASSIGNED,
+        RequestStatus.IN_PROGRESS,
+        user.userId,
+        null,
+      );
+      return this.buildDetails(await this.findOrThrow(id, tx), tx);
     });
-    this.recordHistory(
-      id,
-      RequestStatus.ASSIGNED,
-      RequestStatus.IN_PROGRESS,
-      user.userId,
-      null,
-    );
-    return this.buildDetails(this.findOrThrow(id));
   }
 
-  resolve(id: number, dto: ResolveRequestDto, user: AuthUser) {
-    const request = this.findOrThrow(id);
-    this.assertAssignedTechnician(request, user);
-    if (request.status !== RequestStatus.IN_PROGRESS) {
-      throw new ConflictException(
-        'Only an IN_PROGRESS request can be resolved; start the job first',
+  async resolve(id: number, dto: ResolveRequestDto, user: AuthUser) {
+    return this.store.withTransaction(async (tx) => {
+      const request = await this.findOrThrow(id, tx);
+      this.assertAssignedTechnician(request, user);
+      if (request.status !== RequestStatus.IN_PROGRESS) {
+        throw new ConflictException(
+          'Only an IN_PROGRESS request can be resolved; start the job first',
+        );
+      }
+      await tx.updateRequest(id, {
+        status: RequestStatus.RESOLVED,
+        resolutionNote: dto.resolutionNote,
+        updatedAt: new Date().toISOString(),
+      });
+      await this.recordHistory(
+        tx,
+        id,
+        RequestStatus.IN_PROGRESS,
+        RequestStatus.RESOLVED,
+        user.userId,
+        dto.resolutionNote,
       );
-    }
-    this.store.updateRequest(id, {
-      status: RequestStatus.RESOLVED,
-      resolutionNote: dto.resolutionNote,
-      updatedAt: new Date().toISOString(),
+      return this.buildDetails(await this.findOrThrow(id, tx), tx);
     });
-    this.recordHistory(
-      id,
-      RequestStatus.IN_PROGRESS,
-      RequestStatus.RESOLVED,
-      user.userId,
-      dto.resolutionNote,
-    );
-    return this.buildDetails(this.findOrThrow(id));
   }
 
   // -------------------------------------------------------------------------
   // Internals
   // -------------------------------------------------------------------------
 
-  private findOrThrow(id: number): RequestRecord {
-    const request = this.store.findRequestById(id);
+  private async findOrThrow(
+    id: number,
+    store: FixFlowStore = this.store,
+  ): Promise<RequestRecord> {
+    const request = await store.findRequestById(id);
     if (!request) throw new NotFoundException('Service request not found');
     return request;
   }
@@ -359,14 +394,15 @@ export class RequestsService {
     }
   }
 
-  private recordHistory(
+  private async recordHistory(
+    store: FixFlowStore,
     requestId: number,
     fromStatus: RequestStatus | null,
     toStatus: RequestStatus,
     actorId: number,
     note: string | null,
-  ): void {
-    this.store.addHistory({
+  ): Promise<void> {
+    await store.addHistory({
       requestId,
       fromStatus,
       toStatus,
@@ -375,13 +411,17 @@ export class RequestsService {
     });
   }
 
-  private buildDetails(request: RequestRecord) {
-    const category = this.store.findCategoryById(request.categoryId);
-    const requester = this.store.findUserById(request.requesterId);
+  private async buildDetails(
+    request: RequestRecord,
+    store: FixFlowStore = this.store,
+  ) {
+    const category = await store.findCategoryById(request.categoryId);
+    const requester = await store.findUserById(request.requesterId);
     const technician = request.assignedTechnicianId
-      ? this.store.findUserById(request.assignedTechnicianId)
+      ? await store.findUserById(request.assignedTechnicianId)
       : undefined;
-    const feedback = this.store.findFeedbackByRequestId(request.id);
+    const feedback = await store.findFeedbackByRequestId(request.id);
+    const history = await store.listHistoryByRequestId(request.id);
 
     return {
       ...request,
@@ -402,7 +442,7 @@ export class RequestsService {
           }
         : null,
       feedback: feedback ?? null,
-      history: this.store.listHistoryByRequestId(request.id),
+      history,
       isActive: ACTIVE_STATUSES.includes(request.status),
     };
   }

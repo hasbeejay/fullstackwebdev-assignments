@@ -61,31 +61,36 @@ export interface CreateFeedbackInput {
 
 /**
  * Typed storage contract registered under the FIXFLOW_STORE token.
- * Every method is synchronous so a check-and-update sequence inside a
- * service runs as one indivisible block on the Node.js event loop.
+ * Every method returns a Promise so the same contract works for the
+ * PostgreSQL store (default) and the in-memory store used by unit tests.
+ *
+ * Mutating services wrap their read-check-write sequence in
+ * withTransaction() so concurrent HTTP requests cannot interleave inside
+ * a critical section (PostgreSQL: one serialized transaction; in-memory:
+ * direct execution).
  */
 export interface FixFlowStore {
   // Users
-  createUser(input: CreateUserInput): UserRecord;
-  findUserById(id: number): UserRecord | undefined;
-  findUserByEmail(normalizedEmail: string): UserRecord | undefined;
-  listUsers(): UserRecord[];
-  listTechnicians(): UserRecord[];
+  createUser(input: CreateUserInput): Promise<UserRecord>;
+  findUserById(id: number): Promise<UserRecord | undefined>;
+  findUserByEmail(normalizedEmail: string): Promise<UserRecord | undefined>;
+  listUsers(): Promise<UserRecord[]>;
+  listTechnicians(): Promise<UserRecord[]>;
 
   // Categories
-  createCategory(input: CreateCategoryInput): CategoryRecord;
-  findCategoryById(id: number): CategoryRecord | undefined;
-  findCategoryByName(name: string): CategoryRecord | undefined;
-  listCategories(activeOnly?: boolean): CategoryRecord[];
+  createCategory(input: CreateCategoryInput): Promise<CategoryRecord>;
+  findCategoryById(id: number): Promise<CategoryRecord | undefined>;
+  findCategoryByName(name: string): Promise<CategoryRecord | undefined>;
+  listCategories(activeOnly?: boolean): Promise<CategoryRecord[]>;
   updateCategory(
     id: number,
     patch: Partial<Pick<CategoryRecord, 'name' | 'description' | 'active'>>,
-  ): CategoryRecord;
+  ): Promise<CategoryRecord>;
 
   // Requests
-  createRequest(input: CreateRequestInput): RequestRecord;
-  findRequestById(id: number): RequestRecord | undefined;
-  listRequests(filter?: ListRequestsFilter): RequestRecord[];
+  createRequest(input: CreateRequestInput): Promise<RequestRecord>;
+  findRequestById(id: number): Promise<RequestRecord | undefined>;
+  listRequests(filter?: ListRequestsFilter): Promise<RequestRecord[]>;
   updateRequest(
     id: number,
     patch: Partial<
@@ -103,16 +108,22 @@ export interface FixFlowStore {
         | 'updatedAt'
       >
     >,
-  ): RequestRecord;
-  countActiveRequestsByRequester(requesterId: number): number;
-  countActiveAssignmentsByTechnician(technicianId: number): number;
+  ): Promise<RequestRecord>;
+  countActiveRequestsByRequester(requesterId: number): Promise<number>;
+  countActiveAssignmentsByTechnician(technicianId: number): Promise<number>;
 
   // History
-  addHistory(input: CreateHistoryInput): StatusHistoryRecord;
-  listHistoryByRequestId(requestId: number): StatusHistoryRecord[];
+  addHistory(input: CreateHistoryInput): Promise<StatusHistoryRecord>;
+  listHistoryByRequestId(requestId: number): Promise<StatusHistoryRecord[]>;
 
   // Feedback
-  createFeedback(input: CreateFeedbackInput): FeedbackRecord;
-  findFeedbackByRequestId(requestId: number): FeedbackRecord | undefined;
-  listFeedback(): FeedbackRecord[];
+  createFeedback(input: CreateFeedbackInput): Promise<FeedbackRecord>;
+  findFeedbackByRequestId(requestId: number): Promise<FeedbackRecord | undefined>;
+  listFeedback(): Promise<FeedbackRecord[]>;
+
+  /** Runs `work` inside an atomic, serialized transaction. */
+  withTransaction<T>(work: (store: FixFlowStore) => Promise<T>): Promise<T>;
+
+  /** Clears all tables and resets IDs (used by tests and reproducible seeds). */
+  reset(): Promise<void>;
 }

@@ -4,7 +4,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 export declare class CategoriesController {
     private readonly categoriesService;
     constructor(categoriesService: CategoriesService);
-    listActive(): import("../storage/entities").CategoryRecord[];
-    create(dto: CreateCategoryDto): import("../storage/entities").CategoryRecord;
-    update(id: number, dto: UpdateCategoryDto): import("../storage/entities").CategoryRecord;
+    listActive(): Promise<import("../storage/entities").CategoryRecord[]>;
+    create(dto: CreateCategoryDto): Promise<import("../storage/entities").CategoryRecord>;
+    update(id: number, dto: UpdateCategoryDto): Promise<import("../storage/entities").CategoryRecord>;
 }

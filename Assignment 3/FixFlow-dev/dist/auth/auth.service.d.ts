@@ -12,5 +12,5 @@ export declare class AuthService {
         accessToken: string;
         user: ReturnType<typeof toPublicUser>;
     }>;
-    me(userId: number): import("../storage/entities").PublicUser;
+    me(userId: number): Promise<import("../storage/entities").PublicUser>;
 }

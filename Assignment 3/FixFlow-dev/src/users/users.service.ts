@@ -22,44 +22,55 @@ export class UsersService {
     email: string;
     password: string;
   }): Promise<PublicUser> {
-    // Hash first; the duplicate check + insert below is synchronous so two
-    // concurrent registrations cannot both pass the uniqueness check.
+    // Hash first; the duplicate check + insert below runs inside one
+    // serialized transaction so two concurrent registrations cannot both
+    // pass the uniqueness check.
     const passwordHash = await hash(input.password, 10);
     const email = normalizeEmail(input.email);
-    if (this.store.findUserByEmail(email)) {
-      throw new ConflictException('An account with this email already exists');
-    }
-    const user = this.store.createUser({
-      fullName: input.fullName,
-      email,
-      passwordHash,
-      role: Role.REQUESTER,
-      supportedCategoryIds: [],
+    return this.store.withTransaction(async (tx) => {
+      if (await tx.findUserByEmail(email)) {
+        throw new ConflictException('An account with this email already exists');
+      }
+      const user = await tx.createUser({
+        fullName: input.fullName,
+        email,
+        passwordHash,
+        role: Role.REQUESTER,
+        supportedCategoryIds: [],
+      });
+      return toPublicUser(user);
     });
-    return toPublicUser(user);
   }
 
-  findRecordByEmail(email: string): UserRecord | undefined {
+  async findRecordByEmail(email: string): Promise<UserRecord | undefined> {
     return this.store.findUserByEmail(normalizeEmail(email));
   }
 
-  getRecordById(id: number): UserRecord {
-    const user = this.store.findUserById(id);
+  async getRecordById(id: number): Promise<UserRecord> {
+    const user = await this.store.findUserById(id);
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
 
-  getPublicById(id: number): PublicUser {
-    return toPublicUser(this.getRecordById(id));
+  async getPublicById(id: number): Promise<PublicUser> {
+    return toPublicUser(await this.getRecordById(id));
   }
 
-  listTechnicians(): Array<
-    PublicUser & { activeAssignmentCount: number; supportedCategories: string[] }
+  async listTechnicians(): Promise<
+    Array<PublicUser & { activeAssignmentCount: number; supportedCategories: string[] }>
   > {
-    const categories = this.store.listCategories();
-    return this.store.listTechnicians().map((tech) => ({
+    const [categories, technicians] = await Promise.all([
+      this.store.listCategories(),
+      this.store.listTechnicians(),
+    ]);
+    const counts = await Promise.all(
+      technicians.map((tech) =>
+        this.store.countActiveAssignmentsByTechnician(tech.id),
+      ),
+    );
+    return technicians.map((tech, index) => ({
       ...toPublicUser(tech),
-      activeAssignmentCount: this.store.countActiveAssignmentsByTechnician(tech.id),
+      activeAssignmentCount: counts[index],
       supportedCategories: tech.supportedCategoryIds
         .map((id) => categories.find((category) => category.id === id)?.name)
         .filter((name): name is string => Boolean(name)),

@@ -8,7 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.StorageModule = void 0;
 const common_1 = require("@nestjs/common");
-const in_memory_storage_1 = require("./in-memory.storage");
+const postgres_storage_1 = require("./postgres.storage");
 const storage_tokens_1 = require("./storage.tokens");
 let StorageModule = class StorageModule {
 };
@@ -18,7 +18,7 @@ exports.StorageModule = StorageModule = __decorate([
         providers: [
             {
                 provide: storage_tokens_1.FIXFLOW_STORE,
-                useClass: in_memory_storage_1.InMemoryStorage,
+                useClass: postgres_storage_1.PostgresStorage,
             },
         ],
         exports: [storage_tokens_1.FIXFLOW_STORE],

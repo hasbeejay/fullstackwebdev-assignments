@@ -5,7 +5,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 export declare class CategoriesService {
     private readonly store;
     constructor(store: FixFlowStore);
-    listActive(): CategoryRecord[];
-    create(dto: CreateCategoryDto): CategoryRecord;
-    update(id: number, dto: UpdateCategoryDto): CategoryRecord;
+    listActive(): Promise<CategoryRecord[]>;
+    create(dto: CreateCategoryDto): Promise<CategoryRecord>;
+    update(id: number, dto: UpdateCategoryDto): Promise<CategoryRecord>;
 }
