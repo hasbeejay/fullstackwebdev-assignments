@@ -67,6 +67,24 @@ const ASSIGNMENTS = [
     status: 'In Progress',
     colors: ['#30d158', '#0a7a3d'],
   },
+  {
+    id: 3,
+    title: 'FixFlow PostgreSQL Persistence',
+    description: 'Full Stack Web Development Assignment 3. Attach a PostgreSQL database to the FixFlow REST API using the pg driver. Users, categories, service requests, status history and feedback are persisted in PostgreSQL with schema constraints and indexes, and the deterministic demo data is migrated and seeded into the database.',
+    repo: 'https://github.com/hasbeejay',
+    objectives: [
+      'Design the PostgreSQL schema with foreign keys, check constraints and indexes',
+      'Persist all application data through a PostgreSQL storage provider using pg',
+      'Migrate and reset the deterministic demo seed data in the database',
+      'Verify persistence and the full request lifecycle with tests and Postman'
+    ],
+    outcome: 'A NestJS API backed by PostgreSQL where all data persists across restarts. Update this outcome to match the final submission.',
+    tech: ['NestJS', 'TypeScript', 'PostgreSQL', 'pg', 'Jest'],
+    liveUrl: '',
+    date: '',
+    status: 'In Progress',
+    colors: ['#bf5af2', '#5e1a8a'],
+  },
 ];
 
 /* ==========================================================
