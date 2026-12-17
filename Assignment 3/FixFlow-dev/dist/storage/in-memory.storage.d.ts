@@ -1,0 +1,35 @@
+import { CategoryRecord, FeedbackRecord, RequestRecord, StatusHistoryRecord, UserRecord } from './entities';
+import { CreateCategoryInput, CreateFeedbackInput, CreateHistoryInput, CreateRequestInput, CreateUserInput, FixFlowStore, ListRequestsFilter } from './storage.contract';
+export declare class InMemoryStorage implements FixFlowStore {
+    private users;
+    private categories;
+    private requests;
+    private history;
+    private feedback;
+    private nextUserId;
+    private nextCategoryId;
+    private nextRequestId;
+    private nextHistoryId;
+    private nextFeedbackId;
+    createUser(input: CreateUserInput): UserRecord;
+    findUserById(id: number): UserRecord | undefined;
+    findUserByEmail(normalizedEmail: string): UserRecord | undefined;
+    listUsers(): UserRecord[];
+    listTechnicians(): UserRecord[];
+    createCategory(input: CreateCategoryInput): CategoryRecord;
+    findCategoryById(id: number): CategoryRecord | undefined;
+    findCategoryByName(name: string): CategoryRecord | undefined;
+    listCategories(activeOnly?: boolean): CategoryRecord[];
+    updateCategory(id: number, patch: Partial<Pick<CategoryRecord, 'name' | 'description' | 'active'>>): CategoryRecord;
+    createRequest(input: CreateRequestInput): RequestRecord;
+    findRequestById(id: number): RequestRecord | undefined;
+    listRequests(filter?: ListRequestsFilter): RequestRecord[];
+    updateRequest(id: number, patch: Partial<Pick<RequestRecord, 'title' | 'description' | 'categoryId' | 'building' | 'room' | 'priority' | 'status' | 'assignedTechnicianId' | 'resolutionNote' | 'updatedAt'>>): RequestRecord;
+    countActiveRequestsByRequester(requesterId: number): number;
+    countActiveAssignmentsByTechnician(technicianId: number): number;
+    addHistory(input: CreateHistoryInput): StatusHistoryRecord;
+    listHistoryByRequestId(requestId: number): StatusHistoryRecord[];
+    createFeedback(input: CreateFeedbackInput): FeedbackRecord;
+    findFeedbackByRequestId(requestId: number): FeedbackRecord | undefined;
+    listFeedback(): FeedbackRecord[];
+}
