@@ -140,13 +140,13 @@ const themeMeta = $('meta[name="theme-color"]');
 
 function applyTheme(theme) {
   root.dataset.theme = theme;
-  themeBtn.setAttribute('aria-assignmentel', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  themeBtn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
   if (themeMeta) themeMeta.content = theme === 'dark' ? '#000000' : '#f5f5f7';
 }
 
 function initTheme() {
   let saved = null;
-  try { saved = localStorage.getItem('theme'); } catch (e) { /* storage unavaiassignmentle */ }
+  try { saved = localStorage.getItem('theme'); } catch (e) { /* storage unavailable */ }
   const system = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   applyTheme(saved === 'dark' || saved === 'light' ? saved : system);
 
@@ -249,8 +249,8 @@ function initClock() {
 
 function cardTarget(assignment) {
   return assignment.liveUrl
-    ? { href: encodeURI(assignment.liveUrl), ext: ' target="_blank" rel="noopener noreferrer"', assignmentel: 'Live Preview' }
-    : { href: `#/assignment/${assignment.id}`, ext: '', assignmentel: 'Live Preview' };
+    ? { href: encodeURI(assignment.liveUrl), ext: ' target="_blank" rel="noopener noreferrer"', label: 'Live Preview' }
+    : { href: `#/assignment/${assignment.id}`, ext: '', label: 'Live Preview' };
 }
 
 function assignmentCard(assignment) {
@@ -260,15 +260,15 @@ function assignmentCard(assignment) {
     <article class="assignment-card" style="${gradient(assignment)}">
       <div class="assignment-top">
         <div class="assignment-icon" aria-hidden="true">${assignment.id}</div>
-        <span class="assignment-assignmentel">Assignment ${assignment.id}</span>
+        <span class="assignment-label">Assignment ${assignment.id}</span>
       </div>
       <h3><a class="card-link" href="${esc(go.href)}"${go.ext}>${esc(assignment.title)}${assignment.liveUrl ? '<span class="sr-only"> (opens in a new tab)</span>' : ''}</a></h3>
-      ${chips ? `<ul class="chips" aria-assignmentel="Technologies">${chips}</ul>` : ''}
+      ${chips ? `<ul class="chips" aria-label="Technologies">${chips}</ul>` : ''}
       <div class="assignment-actions">
-        <a class="btn-card-action secondary" href="${esc(repoUrl(assignment))}" target="_blank" rel="noopener noreferrer" aria-assignmentel="View code for Assignment ${assignment.id} on GitHub">
+        <a class="btn-card-action secondary" href="${esc(repoUrl(assignment))}" target="_blank" rel="noopener noreferrer" aria-label="View code for Assignment ${assignment.id} on GitHub">
           ${icon('i-github')} View Code
         </a>
-        <a class="btn-card-action primary" href="${esc(go.href)}"${go.ext} aria-assignmentel="Live preview for Assignment ${assignment.id}">
+        <a class="btn-card-action primary" href="${esc(go.href)}"${go.ext} aria-label="Live preview for Assignment ${assignment.id}">
           ${icon('i-external')} Live Preview
         </a>
       </div>
@@ -335,20 +335,20 @@ function taskHTML(assignment) {
       </header>
 
       <div class="task-grid">
-        ${objectives ? `<section class="panel" aria-assignmentelledby="obj-title">
+        ${objectives ? `<section class="panel" aria-labelledby="obj-title">
           <h2 id="obj-title">Objectives</h2>
           <ul class="checks">${objectives}</ul>
           ${assignment.outcome ? `<p class="outcome">${esc(assignment.outcome)}</p>` : ''}
         </section>` : ''}
 
-        <section class="panel" aria-assignmentelledby="det-title">
+        <section class="panel" aria-labelledby="det-title">
           <h2 id="det-title">Details</h2>
           <div class="list">${rows}${statusRow}</div>
-          ${tech ? `<ul class="chips tech" aria-assignmentel="Technologies used">${tech}</ul>` : ''}
+          ${tech ? `<ul class="chips tech" aria-label="Technologies used">${tech}</ul>` : ''}
         </section>
       </div>
 
-      <nav class="pager" aria-assignmentel="Other assignments">
+      <nav class="pager" aria-label="Other assignments">
         ${prev ? `<a class="prev" href="#/assignment/${prev.id}"><small>Previous assignment</small><strong>Assignment ${prev.id}: ${esc(prev.title)}</strong></a>` : ''}
         ${next ? `<a class="next" href="#/assignment/${next.id}"><small>Next assignment</small><strong>Assignment ${next.id}: ${esc(next.title)}</strong></a>` : ''}
       </nav>
