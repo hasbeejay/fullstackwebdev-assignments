@@ -7,6 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.StorageModule = void 0;
+const data_source_1 = require("./data-source");
 const common_1 = require("@nestjs/common");
 const postgres_storage_1 = require("./postgres.storage");
 const storage_tokens_1 = require("./storage.tokens");
@@ -18,7 +19,17 @@ exports.StorageModule = StorageModule = __decorate([
         providers: [
             {
                 provide: storage_tokens_1.FIXFLOW_STORE,
-                useClass: postgres_storage_1.PostgresStorage,
+                useFactory: async () => {
+                    const source = await (0, data_source_1.makeDataSource)().initialize();
+                    try {
+                        await source.runMigrations();
+                        return new postgres_storage_1.PostgresStorage(source.manager);
+                    }
+                    catch (error) {
+                        await source.destroy();
+                        throw error;
+                    }
+                },
             },
         ],
         exports: [storage_tokens_1.FIXFLOW_STORE],

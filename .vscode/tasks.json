@@ -1,0 +1,20 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "FixFlow: frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"Assignment 4/fixflow-web",
+				"run",
+				"dev",
+				"--",
+				"--strictPort"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

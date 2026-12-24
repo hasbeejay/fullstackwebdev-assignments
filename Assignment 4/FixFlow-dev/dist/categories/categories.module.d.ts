@@ -1,2 +1,2 @@
-export declare class CategoriesModule {
-}
+SELECT * FROM service_requests
+ORDER BY id DESC;

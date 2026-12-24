@@ -3,14 +3,14 @@
 **Student:** Haseeb Jalil  
 **Class:** BSCS VA  
 **Registration No.:** 241908  
-**Course assignment:** Assignment 3 - FixFlow backend with PostgreSQL persistence
+**Course assignment:** Assignment 4 - FixFlow backend with TypeORM and PostgreSQL
 
 FixFlow is a NestJS + TypeScript REST API for campus maintenance requests. Campus members
 register as requesters, dispatchers assign eligible technicians, technicians do the work, and
 the requester confirms completion and leaves feedback. Role permissions, ownership and the
 allowed status transitions are enforced on the server.
 
-Assignment 3 attaches a **PostgreSQL** database through the `pg` driver. All application data
+Assignment 4 uses **TypeORM** repositories with PostgreSQL (`pg` driver). All application data
 (users, categories, requests, status history and feedback) is stored in PostgreSQL, and the
 deterministic Assignment 2 demo data is migrated/seeded into the database.
 
@@ -43,7 +43,7 @@ CREATE DATABASE fixflow OWNER fixflow_user;
 CREATE DATABASE fixflow_test OWNER fixflow_user;  -- used by e2e tests
 ```
 
-The schema lives in `db/schema.sql` and is applied idempotently when the API/storage starts.
+TypeORM runs pending migrations before seeding or serving requests. Automatic schema synchronization is disabled.
 The tables are `users`, `categories`, `user_supported_categories`, `service_requests`,
 `status_history` and `feedback` with foreign keys, check constraints and indexes.
 
@@ -56,8 +56,10 @@ cp .env.example .env
 # DATABASE_URL defaults to:
 # postgresql://fixflow_user:fixflow_password@localhost:5432/fixflow
 
-# 3. Migrate the seed data into PostgreSQL (use --reset to truncate and reseed)
-npm run seed:reset     # or: npm run seed
+# 3. Apply migrations and seed only if empty
+npm run migration:run
+npm run migration:show
+npm run seed
 
 # 4. Start the API (also seeds automatically if the database is empty)
 npm run start:dev
@@ -387,7 +389,9 @@ src/
   No service or repository is manually instantiated.
 - `FIXFLOW_STORE` is a string token for the typed `FixFlowStore` contract.
   `StorageModule` binds it to `PostgresStorage`; tests/demo can rebind it to an in-memory fake.
-- `db/schema.sql` is the PostgreSQL schema; it is applied automatically on first query.
+- `src/storage/orm.entities.ts` maps all six tables. The storage factory initializes the DataSource and runs pending migrations.
+- `src/migrations/1760000000000-InitialFixFlow.ts` creates the schema or adopts matching Assignment 3 tables without clearing data. `db/schema.sql` is the legacy snapshot only.
+- Register future migration classes in `src/storage/data-source.ts`. Never edit an applied migration. `npm run migration:revert` undoes the latest migration; reverting the baseline drops all six tables, including adopted data. Use only on a disposable database.
 - JWT secret and expiry come from environment variables (`JWT_SECRET`, `JWT_EXPIRES_IN`).
 - `APP_GUARD` registers authentication then roles globally; `@Public()` opts out auth routes.
 - `APP_INTERCEPTOR` wraps successful responses; exceptions bypass it.
